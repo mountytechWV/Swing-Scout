@@ -4,7 +4,7 @@
 
 ## What it's for
 
-Swing Scout (formerly MT Setup Scanner) builds a swing trading watchlist every night. It scans every liquid U.S. stock for setups used by well-known traders: Qullamaggie, Mark Minervini, William O'Neil, Oliver Kell, Stockbee (Pradeep Bonde) and Stan Weinstein. It tags each stock with badges for the setups it matches and ranks the results.
+Swing Scout builds a swing trading watchlist every night. It scans every liquid U.S. stock for setups used by well-known traders: Qullamaggie, Mark Minervini, William O'Neil, Oliver Kell, Stockbee (Pradeep Bonde) and Stan Weinstein. It tags each stock with badges for the setups it matches and ranks the results.
 
 The goal is to spend the evening reviewing charts instead of hunting for them. You get a short list of strong stocks that are setting up or breaking out, plus which trader's playbook each one fits.
 
