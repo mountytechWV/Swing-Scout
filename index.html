@@ -1038,7 +1038,8 @@ const BADGE_INFO = {
         "Contractions: start at the deepest pullback, then the deepest one after it, and so on (small wiggles in between are skipped, the way he reads a chart). 2-6 of them, each smaller.",
         "First 10-40% deep and at least twice the last; last one 10% or less.",
         "Volume on the last contraction below the 50-day average, with at least one very quiet day (half of normal or less).",
-        "Shown: overhead supply (closes above the pivot inside the base: 0-2 clear, 3-6 some, 7+ heavy), and a flag if the base is 3x+ deeper than the market's decline. Earnings within a week is flagged."],
+        "Shown: overhead supply (closes above the pivot inside the base: 0-2 clear, 3-6 some, 7+ heavy), and a flag if the base is 3x+ deeper than the market's decline. Earnings within a week is flagged.",
+        "Tagged when it has 4 or more contractions. In Swing Scout's backtests, bases with 2-3 contractions did clearly better than 4-6."],
         states:"Outlined = within 5% below the pivot (top of the last contraction). Filled = closed above it on above-average volume (1.5x+ = strong). Stays listed 3 sessions while it holds within 5% of the pivot; past 5% = extended."},
   PP:  {name:"Power Play", short:"Doubled in under 8 weeks, then a tight flag", how:[
         "His universe ($12+, 100k+ shares, no cap floor).",
@@ -1567,6 +1568,7 @@ function detailParts(s){
   if(b.VCP){ const x = b.VCP, t = boTags(x);
     if(x.supply) t.push(`${x.supply} overhead supply (${x.supplyDays} day${x.supplyDays===1?"":"s"})`);
     if(x.deepVsMkt) t.push(`3x+ deeper than the market's ${fmt(x.mktDecline,1)}% decline`);
+    if(x.manyContractions) t.push(`${(x.contractions||[]).length} contractions (4+ did worse in Swing Scout's backtests)`);
     if(x.erSoon) t.push("earnings within a week");
     line("VCP", x.state==="breakout"?"VCP breakout":"VCP, near the pivot", `contractions ${(x.contractions||[]).join("% → ")}% over ${x.baseBars} days, volume dried up, pivot $${fmt(x.pivot)} (${sign(x.distPct)})${x.state==="breakout"?`, ${fmt(x.rv,1)}x volume`:""}${t.length?". "+t.join(", "):""}`); }
   if(b.PP){ const x = b.PP, t = boTags(x);
