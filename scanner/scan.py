@@ -1156,10 +1156,15 @@ def _sb_prior_breakouts(o, c, v, ti, end, cfg=CFG, today_hit=False) -> int | Non
     specs/stockbee-verification.md). Returns the burst number today's breakout belongs to (or, with
     today_hit=False, the number the next breakout would get). None = no cross in our data (trend too old)."""
     thr = cfg["sb_ti_min"]
-    cross = next((k for k in range(end - 1, 65, -1) if ti[k] >= thr and ti[k - 1] < thr), None)
+    # Today is bar `end` for a breakout (today_hit) and bar end - 1 for Anticipation. Search for the TI65 cross
+    # through today, so a breakout that itself pushes TI65 over 1.05 starts a new trend (1st breakout).
+    today = end if today_hit else end - 1
+    cross = next((k for k in range(today, 65, -1) if ti[k] >= thr and ti[k - 1] < thr), None)
     if cross is None:
         return None
-    hits = [k for k in range(cross, end) if any(_sb_raw(o, c, v, k, cfg))]
+    # Count hits before today only: an Anticipation quiet day can't be a breakout, even when a high-priced
+    # stock closes $0.90+ over its open on it.
+    hits = [k for k in range(cross, today) if any(_sb_raw(o, c, v, k, cfg))]
     bursts, last = 0, None
     for k in hits:
         if last is None or k - last > 3:
@@ -1237,7 +1242,7 @@ def detect_sbw(c, v, cfg=CFG):
     if len(c) < 7 or v[-4:-1].min() <= cfg["sb_min_vol3"]:
         return None
     pct, dol = c[-1] / c[-6] - 1, c[-1] - c[-6]
-    if pct >= cfg["sbw_min_gain"] and c[-1] >= cfg["sbw_min_price"]:
+    if pct >= cfg["sbw_min_gain"] - 1e-9 and c[-1] >= cfg["sbw_min_price"]:   # tolerance: exactly +20.00% counts
         typ = "20%"
     elif dol >= cfg["sbw_dollar"]:
         typ = "$20"
