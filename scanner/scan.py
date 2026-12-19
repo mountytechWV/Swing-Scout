@@ -112,7 +112,7 @@ CFG = {
     "on_from_high": 0.15, "on_min_rs": 80, "on_eps_growth": 0.25, "on_sales_growth": 0.25,
     "on_rs_tag": 87,              # SOURCED the average big winner had RS 87
     "on_low_base": 5.0,           # EPS growth over 500% = tiny year-ago profit ("low base" tag)
-    "on_market_off": ("Correction", "Rally attempt", "Uptrend under pressure"),   # CWH/FB breakouts flagged in these QQQ states
+    "on_market_off": ("Correction", "Rally attempt", "Correction likely"),   # SOURCED don't buy breakouts in a correction: CWH/FB flagged in these QQQ states
     "on_nyse_price": 20,          # SOURCED $15 Nasdaq / $20 NYSE
 
     # TML (liquid growth)
@@ -630,6 +630,47 @@ def schwab_bars(client, tickers: list[str], start: str, per_min: int = 110, work
             if i % 250 == 0 or i == len(tickers):
                 print(f"  schwab bars {i}/{len(tickers)}", flush=True)
     return out
+
+
+def eps_growth_per_share(ed) -> dict | None:
+    """O'Neil's C: latest quarter's earnings per share vs. the same quarter a year earlier, from Yahoo's earnings
+    dates table (column "Reported EPS"). None when there's no usable pair. growth is None when the year-ago quarter
+    wasn't a profit, since a percent change can't be measured then."""
+    if ed is None or len(ed) == 0 or "Reported EPS" not in ed.columns:
+        return None
+    rep = ed["Reported EPS"].dropna()
+    if not len(rep):
+        return None
+    rep = rep.sort_index(ascending=False)
+    d0, q0 = rep.index[0], float(rep.iloc[0])
+    for d, q in rep.iloc[1:].items():
+        if 300 <= (d0 - d).days <= 430:                 # the same fiscal quarter, one year back
+            q = float(q)
+            g = (q0 - q) / q if q > 0 else None
+            return {"growth": g, "eps": round(q0, 2), "epsYearAgo": round(q, 2), "date": str(pd.Timestamp(d0).date())}
+    return None
+
+
+def fetch_eps_per_share(tickers: list[str], info: dict[str, dict]) -> None:
+    """Per-share EPS growth for O'Neil candidates only (ON, CWH, FB). Stored as info[t]["epsPS"]; a stock Yahoo
+    has no table for keeps no key, and O'Neil falls back to Yahoo's net income growth for it."""
+    import yfinance as yf
+
+    def one(t):
+        for attempt in range(2):
+            try:
+                return t, eps_growth_per_share(yf.Ticker(t).get_earnings_dates(limit=12))
+            except Exception:
+                time.sleep(2)
+        return t, None
+
+    got = 0
+    with ThreadPoolExecutor(6) as ex:
+        for t, r in ex.map(one, tickers):
+            if r is not None:
+                info.setdefault(t, {})["epsPS"] = r
+                got += 1
+    print(f"  per-share EPS for {got} of {len(tickers)} O'Neil candidates", flush=True)
 
 
 def verify_earnings(stocks: list[dict]) -> None:
@@ -1919,6 +1960,19 @@ def detect_weinstein(o, h, l, c, v, spy, cfg=CFG):
                               "rallyHigh": round(float(h[f]), 2), "daysAgo": int(n - 1 - f),
                               "support": round(bo[1], 2), "baseTop": round(bo[0], 2), "baseDays": bo[3],
                               "baseDepth": bo[2], "brokeDaysAgo": int(n - 1 - i), "mrs": mrs_r}
+    # His stage for the badge itself (specs/weinstein.md rows 30-31). The bases above need a flat 30-week MA, so a
+    # setup is still Stage 1 (1B) until it closes above the base top, a breakout from it is 2A, and a close under a
+    # Stage 3 top's support (and the 200-day) is 4A. The stock-wide stage (weinstein_stage) is left as it is.
+    if "W2B" in out:
+        out["W2B"]["stage"] = "1B" if out["W2B"]["state"] == "setup" else "2A"
+    if "W4B" in out:
+        x = out["W4B"]
+        if x.get("type") == "rally":      # a failing rally after a support break is a Stage 4 short; 4B only if already late
+            x["stage"] = "4B" if st == "4B" else "4A"
+        elif x["state"] == "setup":
+            x["stage"] = "3A" if c[-1] > s150[-1] else "3B"
+        else:
+            x["stage"] = "4A"
     return out
 
 
@@ -2273,19 +2327,26 @@ def apply_info(cands: list[dict], info: dict[str, dict], as_of: str, etf_chg: di
             s["shortRatio"] = round(i["shortRatio"], 1)
         eps, sales = i.get("epsGrowth"), i.get("salesGrowth")
         roe = i.get("roe")
-        if s["_on"] and eps is not None and sales is not None \
-                and eps >= cfg["on_eps_growth"] and sales >= cfg["on_sales_growth"]:
-            s["badges"]["ON"] = {"state": "hit", "epsGrowth": round(eps * 100), "salesGrowth": round(sales * 100),
+        # O'Neil's earnings test is per share (his C). Yahoo's earningsQuarterlyGrowth is net income, so use the
+        # per-share figure when fetch_eps_per_share found one; otherwise fall back and say so on the card.
+        ps_eps = i.get("epsPS")
+        on_eps = ps_eps["growth"] if ps_eps else eps
+        on_basis = "per share" if ps_eps else "net income"
+        if s["_on"] and on_eps is not None and sales is not None \
+                and on_eps >= cfg["on_eps_growth"] and sales >= cfg["on_sales_growth"]:
+            s["badges"]["ON"] = {"state": "hit", "epsGrowth": round(on_eps * 100), "salesGrowth": round(sales * 100),
+                                 "epsBasis": on_basis,
                                  "roe": round(roe * 100) if roe is not None else None,
-                                 "rs87": bool(s["rs"] >= cfg["on_rs_tag"]), "lowBase": bool(eps > cfg["on_low_base"]),
+                                 "rs87": bool(s["rs"] >= cfg["on_rs_tag"]), "lowBase": bool(on_eps > cfg["on_low_base"]),
                                  "rsLineDown": s.get("_rsDown", False)}
         # O'Neil: a base counts as CAN SLIM when earnings and sales growth also pass (a tag that sorts first, not a filter)
-        canslim = bool(eps is not None and sales is not None and eps >= cfg["on_eps_growth"]
+        canslim = bool(on_eps is not None and sales is not None and on_eps >= cfg["on_eps_growth"]
                        and sales >= cfg["on_sales_growth"])
         for code in ("CWH", "FB"):
             if code in s["badges"]:
                 s["badges"][code]["canslim"] = canslim
-                s["badges"][code]["epsGrowth"] = round(eps * 100) if eps is not None else None
+                s["badges"][code]["epsGrowth"] = round(on_eps * 100) if on_eps is not None else None
+                s["badges"][code]["epsBasis"] = on_basis
                 s["badges"][code]["salesGrowth"] = round(sales * 100) if sales is not None else None
         if s["_tml"] and sales is not None and sales >= cfg["tml_sales_growth"]:
             s["badges"]["TML"] = {"state": "hit", "salesGrowth": round(sales * 100), "dollarVol": s["dollarVol"]}
@@ -2546,15 +2607,16 @@ def kell_market(df: pd.DataFrame | None, cfg=CFG) -> dict | None:
 
 def apply_market_flags(stocks: list[dict], etf_bars: dict, cfg=CFG) -> None:
     """Qullamaggie: flag KQ breakouts 'market off' when his Nasdaq filter is YELLOW or RED (EP / PSHORT unaffected).
-    O'Neil: flag CWH/FB breakouts 'market off' when the QQQ pulse is in a correction, a rally attempt, or under pressure.
+    O'Neil: flag CWH/FB breakouts 'market off' while the QQQ pulse says correction (correction, rally attempt with no
+    follow-through yet, or correction likely on his 6 distribution days).
     Kell shorts: tag whether QQQ is below its 20 EMA (his caution state), the market he'd lean short in."""
     km = kell_market(etf_bars.get("QQQ"), cfg)
     if km:
         for s in stocks:
             if "KSHORT" in s["badges"]:
                 s["badges"]["KSHORT"]["marketOk"] = km["below20"]
-    # O'Neil: don't buy breakouts while the market is in a correction (specs/oneil.md row 52). Flag CWH/FB breakouts,
-    # keep listing them (most good bases form then). Nasdaq 100 (QQQ) pulse, as in the 2026-12-19 backtest.
+    # O'Neil: don't buy breakouts while the market is in a correction (specs/oneil.md rows 44, 52). Flag CWH/FB
+    # breakouts, keep listing them (most good bases form then). Nasdaq 100 (QQQ) pulse.
     pq = market_pulse("Nasdaq 100", "QQQ", etf_bars.get("QQQ"), cfg) if etf_bars.get("QQQ") is not None else None
     if pq and pq.get("status") in cfg["on_market_off"]:
         for s in stocks:
@@ -2996,6 +3058,8 @@ def run_scan(args):
     profiles = load_profiles()
     want = [s["ticker"] for s in cands if not s["etf"]]
     info = fetch_info(want)
+    fetch_eps_per_share([s["ticker"] for s in cands if not s["etf"]
+                         and (s["_on"] or "CWH" in s["badges"] or "FB" in s["badges"])], info)
     fresh["infoPct"] = round(100 * sum(has_info(info.get(t)) for t in want) / len(want)) if want else 100
     merge_profiles(profiles, info, dt.date.today().isoformat())
     extra = refresh_profiles(profiles, [u["ticker"] for u in uni], fetch_info)
