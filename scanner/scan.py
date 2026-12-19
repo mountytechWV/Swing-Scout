@@ -237,6 +237,7 @@ CFG = {
     "vcp_first_max": 0.40,        # SOURCED most 10-35%, some to 40%
     "vcp_last_max": 0.10,         # APPROX last contraction 10% or less
     "vcp_quiet": 0.5,             # APPROX "one or two extremely quiet days": a day at half the 50-day volume or less
+    "vcp_many": 4,                # OURS tag a VCP with 4+ contractions; they did worse in three backtests (2026-12-19)
     "vcp_mkt_mult": 3.0,          # SOURCED flag a base deeper than 2.5-3x the market's decline
     "pp_min_move": 1.0, "pp_move_bars": 40,   # SOURCED 100%+ in under 8 weeks
     "pp_min_flag": 10,            # SOURCED flags as short as 10-12 days; shorter ones show as "forming"
@@ -1461,7 +1462,8 @@ def detect_vcp(o, h, l, c, v, adr, cfg=CFG, spy=None):
         out = {"state": state, "pivot": round(pivot, 2), "contractions": [round(d * 100, 1) for d in ds],
                "dryUp": True, "rv": round(rv, 1), "baseBars": int(n - 1 - bh),
                "distPct": round(dist * 100, 2), "supplyDays": supply,
-               "supply": "clear" if supply <= 2 else "some" if supply <= 6 else "heavy"}
+               "supply": "clear" if supply <= 2 else "some" if supply <= 6 else "heavy",
+               "manyContractions": bool(len(ds) >= cfg["vcp_many"])}
         if mkt is not None:
             out["mktDecline"] = round(mkt * 100, 1)
             out["deepVsMkt"] = bool(mkt > 0 and ds[0] > cfg["vcp_mkt_mult"] * mkt)
