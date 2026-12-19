@@ -1053,7 +1053,7 @@ const BADGE_INFO = {
         "Price $15+ for Nasdaq stocks, $20+ for NYSE (his rule). $10M+ a day and $1B+ market cap kept.",
         "Within 15% of the 52-week high and above the 50-day (his 10-week line).",
         "RS rank 80 or higher (87+ tagged, the average big winner's rank).",
-        "Latest quarter EPS growth 25%+ and sales growth 25%+ vs. a year ago (from Yahoo). EPS growth over 500% is tagged \"low base\".",
+        "Latest quarter EPS growth 25%+ per share and sales growth 25%+ vs. the same quarter a year ago (from Yahoo). A year-ago loss can't show growth, so it doesn't pass. EPS growth over 500% is tagged \"low base\".",
         "Shown: return on equity (he wants 17%+) and a flag if the RS line is lower than 13 weeks ago."]},
   CWH: {name:"Cup with Handle", short:"Rounded base plus a short shallow handle", how:[
         "Price $15+ Nasdaq / $20+ NYSE. RS 80+ and within 15% of the 52-week high.",
@@ -1061,7 +1061,7 @@ const BADGE_INFO = {
         "Cup 12-33% deep (deeper allowed up to 2.5x the market's decline, never over 50%, tagged \"deep\"): at least 10 days down and 10 days back up, the right side back to 85-105% of the left-side high. The earliest left side that fits is used, so the whole base is measured.",
         "At least 7 weeks from the left side. Handle of 5-40 days, no deeper than 15% (over 12% = \"loose\"), its midpoint in the upper half of the cup, price above the 50-day. A handle that wedges up is flagged.",
         "Tagged CAN SLIM when EPS and sales growth also pass 25%; those are listed first."],
-        states:"Outlined = within 5% below the handle high. Filled = closed above it on 1.4x+ volume. A breakout on lighter volume stays outlined and is tagged \"low volume\" (upgraded if volume comes in). Stays listed 3 sessions while it holds above the pivot; past 5% = extended. Tagged \"market off\" when the Nasdaq is in a correction, a rally attempt or an uptrend under pressure: he doesn't buy breakouts then. With the default Setup-score sort, low-volume breakouts are listed last in this column."},
+        states:"Outlined = within 5% below the handle high. Filled = closed above it on 1.4x+ volume. A breakout on lighter volume stays outlined and is tagged \"low volume\" (upgraded if volume comes in). Stays listed 3 sessions while it holds above the pivot; past 5% = extended. Tagged \"market off\" when the Nasdaq is in a correction, a rally attempt (no follow-through day yet) or correction likely (6 distribution days): he doesn't buy breakouts in a correction. With the default Setup-score sort, low-volume breakouts are listed last in this column."},
   FB:  {name:"Flat Base", short:"5+ weeks moving sideways, 15% or less deep", how:[
         "Price $15+ Nasdaq / $20+ NYSE. RS 80+ and within 15% of the 52-week high.",
         "At least 25 trading days (5 weeks) with the low no more than 15% below the base high.",
@@ -1607,16 +1607,16 @@ function detailParts(s){
     line("MM", x.months>=5?"Trend Template (5-month)":"Trend Template", `200-day rising ${x.months||1} month${(x.months||1)>1?"s":""}, ${fmt(x.fromHigh,1)}% from 52-wk high, +${fmt(x.aboveLow,0)}% above low${x.rs90?", RS 90+":""}${x.rs13w!=null?`, RS line ${x.rs13w?"up":"down"} over 13 weeks${x.rs6w!=null?` (${x.rs6w?"up":"down"} over 6)`:""}`:""}`); }
   if(b.ON){ const x = b.ON, t = [];
     if(x.rs87) t.push("RS 87+"); if(x.roe!=null) t.push(`ROE ${x.roe}%${x.roe>=17?"":" (he wants 17%+)"}`); if(x.lowBase) t.push("low base: tiny year-ago profit"); if(x.rsLineDown) t.push("RS line lower than 13 weeks ago");
-    line("ON", "O'Neil", `EPS growth ${x.epsGrowth}%, sales growth ${x.salesGrowth}% (latest quarter YoY)${t.length?". "+t.join(", "):""}`); }
+    line("ON", "O'Neil", `EPS growth ${x.epsGrowth}%${x.epsBasis==="net income" ? " (net income: Yahoo had no per-share figure)" : ""}, sales growth ${x.salesGrowth}% (latest quarter YoY)${t.length?". "+t.join(", "):""}`); }
   if(b.TML) line("TML", "Liquid growth", `sales growth ${b.TML.salesGrowth}%, $${fmt(b.TML.dollarVol,0)}M/day`);
   if(b.W2B){ const w = b.W2B, grp = w.groupPct!=null ? ` · group ${w.groupPct}% in Stage 1-2` : "";
-    line("W2B", w.state==="setup" ? (w.failedBo!=null ? "Stage 1 base, near breakout (already broke out once)" : "Stage 1 base, near breakout") : w.repeat ? "Stage 2A breakout (repeat)" : "Stage 2A breakout",
+    line("W2B", w.state==="setup" ? `Stage ${w.stage||"1B"} base, near breakout${w.failedBo!=null ? " (already broke out once)" : ""}` : `Stage ${w.stage||"2A"} breakout${w.repeat ? " (repeat)" : ""}`,
       `${w.baseDays}-day base $${fmt(w.baseLow)}–$${fmt(w.pivot)} (${fmt(w.baseDepth,1)}% deep)${w.state==="setup" ? `, ${fmt(w.distPct)}% from the top` : `, broke out ${w.daysAgo ? w.daysAgo+"d ago" : "today"} (${esc(w.volTest)}, ${fmt(w.vol,1)}x the 50-day)${w.gap ? (w.gapUnfilled ? " on an unfilled gap" : " on a gap") : ""}`}${w.repeat ? ` · repeat: it already broke out ${w.prevDaysAgo}d before this, so the base has slid up` : ""}${w.failedBo!=null ? ` · closed above the $${fmt(w.failedPivot)} base top ${w.failedBo}d ago${w.failedVol ? "" : " without his volume"}, and the pivot has since moved up to the new high` : ""}${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
   if(b.W4B && b.W4B.type === "rally"){ const w = b.W4B, grp = w.groupPct!=null ? ` · group ${w.groupPct}% in Stage 1-2` : "";
-    line("W4B", "Failing rally",
+    line("W4B", w.stage ? `Failing rally (Stage ${w.stage})` : "Failing rally",
       `rallied to the ${w.maFalling ? "falling " : ""}${esc(w.ma)} ($${fmt(w.maLevel)}), high $${fmt(w.rallyHigh)}, and closed back below it ${w.daysAgo ? w.daysAgo+"d ago" : "today"} · stop: a close above the ${esc(w.ma)} · broke support $${fmt(w.support)} ${w.brokeDaysAgo}d ago${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
   else if(b.W4B){ const w = b.W4B, grp = w.groupPct!=null ? ` · group ${w.groupPct}% in Stage 1-2` : "";
-    line("W4B", w.state==="setup" ? "Stage 3 top, near breakdown" : w.repeat ? "Stage 4 breakdown (repeat)" : "Stage 4 breakdown",
+    line("W4B", w.state==="setup" ? `Stage ${w.stage||"3"} top, near breakdown` : `Stage ${w.stage||"4A"} breakdown${w.repeat ? " (repeat)" : ""}`,
       `${w.baseDays}-day top, support $${fmt(w.support)}${w.state==="setup" ? `, ${fmt(w.distPct)}% above it` : `, broke down ${w.daysAgo ? w.daysAgo+"d ago" : "today"}${w.vol!=null ? ` on ${fmt(w.vol,1)}x volume` : ""}`}${w.repeat ? ` · repeat: it already broke down ${w.prevDaysAgo}d before this, so the support level has slid down` : ""}${w.maRising ? " · 150-day still rising (expect a rally to short into)" : ""}${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
   if(b.DB) line("DB", b.DB.state==="setup"?"Darvas: in box":"Darvas breakout", `box $${fmt(b.DB.boxBottom)}–$${fmt(b.DB.boxTop)} (${fmt(b.DB.boxHeight,1)}% tall)${b.DB.state==="setup"?`, ${fmt(b.DB.distPct)}% from top`:`, broke out ${b.DB.daysAgo?b.DB.daysAgo+"d ago":"today"} on ${fmt(b.DB.breakoutVol)}x vol`}`);
   if(b.PEG) line("PEG", b.PEG.earnings===false?"Non-earnings gap":"Power Earnings Gap", `${b.PEG.date}: +${fmt(b.PEG.gapPct,1)}% gap on ${fmt(b.PEG.volRatio,1)}x vol, range $${fmt(b.PEG.gapLow)}–$${fmt(b.PEG.gapHigh)}, earnings ${b.PEG.earnings===true?"confirmed":b.PEG.earnings===false?"not found":"unconfirmed"}`);
