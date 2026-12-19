@@ -1039,7 +1039,8 @@ const BADGE_INFO = {
         "First 10-40% deep and at least twice the last; last one 10% or less.",
         "Volume on the last contraction below the 50-day average, with at least one very quiet day (half of normal or less).",
         "Shown: overhead supply (closes above the pivot inside the base: 0-2 clear, 3-6 some, 7+ heavy), and a flag if the base is 3x+ deeper than the market's decline. Earnings within a week is flagged.",
-        "Tagged when it has 4 or more contractions. In Swing Scout's backtests, bases with 2-3 contractions did clearly better than 4-6."],
+        "Tagged when it has 4 or more contractions. In Swing Scout's backtests, bases with 2-3 contractions did clearly better than 4-6.",
+        "With the default Setup-score sort, strong breakouts (1.5x+ volume) are listed first in this column and 4+ contraction bases last."],
         states:"Outlined = within 5% below the pivot (top of the last contraction). Filled = closed above it on above-average volume (1.5x+ = strong). Stays listed 3 sessions while it holds within 5% of the pivot; past 5% = extended."},
   PP:  {name:"Power Play", short:"Doubled in under 8 weeks, then a tight flag", how:[
         "His universe ($12+, 100k+ shares, no cap floor).",
@@ -1060,13 +1061,13 @@ const BADGE_INFO = {
         "Cup 12-33% deep (deeper allowed up to 2.5x the market's decline, never over 50%, tagged \"deep\"): at least 10 days down and 10 days back up, the right side back to 85-105% of the left-side high. The earliest left side that fits is used, so the whole base is measured.",
         "At least 7 weeks from the left side. Handle of 5-40 days, no deeper than 15% (over 12% = \"loose\"), its midpoint in the upper half of the cup, price above the 50-day. A handle that wedges up is flagged.",
         "Tagged CAN SLIM when EPS and sales growth also pass 25%; those are listed first."],
-        states:"Outlined = within 5% below the handle high. Filled = closed above it on 1.4x+ volume. A breakout on lighter volume stays outlined and is tagged \"low volume\" (upgraded if volume comes in). Stays listed 3 sessions while it holds above the pivot; past 5% = extended."},
+        states:"Outlined = within 5% below the handle high. Filled = closed above it on 1.4x+ volume. A breakout on lighter volume stays outlined and is tagged \"low volume\" (upgraded if volume comes in). Stays listed 3 sessions while it holds above the pivot; past 5% = extended. Tagged \"market off\" when the Nasdaq is in a correction, a rally attempt or an uptrend under pressure: he doesn't buy breakouts then. With the default Setup-score sort, low-volume breakouts are listed last in this column."},
   FB:  {name:"Flat Base", short:"5+ weeks moving sideways, 15% or less deep", how:[
         "Price $15+ Nasdaq / $20+ NYSE. RS 80+ and within 15% of the 52-week high.",
         "At least 25 trading days (5 weeks) with the low no more than 15% below the base high.",
         "Came after a 20%+ advance, and price is above the 50-day.",
         "Tagged CAN SLIM when EPS and sales growth also pass 25%."],
-        states:"Same as Cup with Handle: filled = closed above the base high on 1.4x+ volume, low-volume breakouts stay outlined, held 3 sessions."},
+        states:"Same as Cup with Handle: filled = closed above the base high on 1.4x+ volume, low-volume breakouts stay outlined, held 3 sessions. Breakouts get the same \"market off\" tag and are listed after full-volume breakouts in the same way."},
   PEG: {name:"Power Earnings Gap", short:"Big earnings gap that's still holding", how:[
         "Price $15+. Listed under Momentum: it isn't one of O'Neil's own rules.",
         "Gapped up 10%+ on 3x+ the 50-day average volume within the last 15 days.",
@@ -1574,7 +1575,7 @@ function detailParts(s){
   if(b.PP){ const x = b.PP, t = boTags(x);
     if(x.forming) t.push("flag still forming (under 10 days)"); if(x.late) t.push("late: big run before this one"); if(x.erSoon) t.push("earnings within a week");
     line("PP", x.forming?"Power Play (forming)":x.state==="breakout"?"Power Play breakout":"Power Play", `+${fmt(x.move,0)}% run${x.runVol!=null?` on ${fmt(x.runVol,1)}x volume`:""}, then a ${x.flagBars}-day flag ${fmt(x.depth,1)}% deep, pivot $${fmt(x.pivot)} (${sign(x.distPct)})${t.length?". "+t.join(", "):""}`); }
-  const onTags = x => { const t = boTags(x); if(x.canslim) t.unshift("CAN SLIM"); if(x.deep) t.push("deep"); if(x.loose) t.push("loose handle"); if(x.wedge) t.push("handle wedging up"); return t; };
+  const onTags = x => { const t = boTags(x); if(x.canslim) t.unshift("CAN SLIM"); if(x.marketOff) t.push(`market off: Nasdaq ${String(x.marketStatus||"").toLowerCase()}`); if(x.deep) t.push("deep"); if(x.loose) t.push("loose handle"); if(x.wedge) t.push("handle wedging up"); return t; };
   if(b.CWH){ const x = b.CWH, t = onTags(x);
     line("CWH", x.state==="breakout"?(x.lowVol?"Cup with Handle breakout, low volume":"Cup with Handle breakout"):"Cup with Handle", `${x.baseWeeks||x.cupWeeks}-week base: cup ${fmt(x.cupDepth,1)}% deep, ${x.handleDays}-day handle ${fmt(x.handleDepth,1)}% deep${x.handleDry?" on lighter volume":""}, pivot $${fmt(x.pivot)} (${sign(x.distPct)})${x.state==="breakout"?`, ${fmt(x.rv,1)}x volume`:""}${t.length?". "+t.join(", "):""}`); }
   if(b.FB){ const x = b.FB, t = onTags(x);
@@ -2144,9 +2145,18 @@ function renderSide(){
   $("#subpills").classList.toggle("mine", !!(t.mine || t.board));
   $("#subpills").innerHTML = myEdit + (codes.length > 1 && t.codes ? [`<span class="chip ${!state.scan?"on":""}" data-scan="">All ${esc(t.name)}</span>`, ...codes.map(c => `<span class="chip ${state.scan===c?"on":""}" data-scan="${esc(c)}">${esc(scanMeta(c).name)} <b>${scanRows(c).length}</b></span>`)].join("") : "");
 }
+/* Per-column order on the default Setup-score sort (2026-12-19 backtests): lower tier first, Setup score within a tier.
+   Other sorts are left exactly as chosen. */
+const COL_TIER = {
+  VCP: x => x.state==="breakout" && x.strong ? 0 : x.manyContractions ? 2 : 1,       // Minervini: strong volume first, 4+ contractions last
+  CWH: x => x.state==="breakout" && x.lowVol ? 1 : 0,                                 // O'Neil: low-volume breakouts last
+  FB:  x => x.state==="breakout" && x.lowVol ? 1 : 0,
+};
+const tierSort = (rows, code) => { const f = COL_TIER[code];
+  return f && state.sort === "score" ? rows.map((s,i)=>[s,i]).sort((a,b) => f(a[0].badges[code]) - f(b[0].badges[code]) || a[1]-b[1]).map(x=>x[0]) : rows; };
 function colRows(c){
   if(c.code === "KFOCUS") return sortRows(c.rows).sort((a,b) => a.badges.KFOCUS.rank - b.badges.KFOCUS.rank);
-  const rows = sortRows(c.rows);
+  const rows = tierSort(sortRows(c.rows), c.code);
   return SHORT_SETUPS.includes(c.code) && state.sort === "score" ? rows.reverse() : rows;   // shorts: weakest first
 }
 /* Badge picker: every badge with a scan on this date, grouped like the Badge key */
@@ -2272,6 +2282,7 @@ function tableRows(cols){
   else { const key = sorters[state.sort]; rows.sort((a,b) => key(a)-key(b));
     if(state.sort === "score" && (state.trader === "short" || SHORT_SETUPS.includes(state.scan))) rows.reverse(); }
   if(state.scan === "KFOCUS" && !col) rows.sort((a,b) => a.badges.KFOCUS.rank - b.badges.KFOCUS.rank);
+  if(!col && COL_TIER[state.scan]) rows = tierSort(rows, state.scan);
   return rows;
 }
 function renderTable(cols){
