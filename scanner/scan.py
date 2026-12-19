@@ -128,6 +128,7 @@ CFG = {
     "w_min_crosses": 2,           # APPROX ...and closes cross the 150-day at least twice ("whip back and forth")
     "w_recent": 5,                # OURS breakout/breakdown within the last 5 sessions
     "w_setup_gap": 0.03,          # OURS outlined: within 3% of the breakout/breakdown level
+    "w_repeat_days": 40,          # OURS a breakout/breakdown within 40 days of an earlier one is labeled a repeat (2026-12-19 backtest)
     "w_group_min": 3,             # OURS a group needs 3+ stocks with a stage to be judged (else its sector is used)
     "w_group_healthy": 50,
     # Failing rally short (spec §3.5, APPROX): broke support within 60 days, then a rally back to the 50- or 200-day fails
@@ -1811,6 +1812,16 @@ def detect_weinstein(o, h, l, c, v, spy, cfg=CFG):
                 return True, bool(l[j:].min() > h[j - 1])
         return False, False
 
+    def prior_signal(i, long):
+        """Days back to an earlier breakout (close over its base top on his volume rule) or breakdown (close under its
+        base support) in the w_repeat_days before bar i. The base window can slide past an old breakout, so the same
+        move can show up again as a 'new' breakout from a higher base. None = this is the first."""
+        for j in range(i - 1, max(0, i - cfg["w_repeat_days"]) - 1, -1):
+            bj = base_at(j)
+            if bj and ((long and c[j] > bj[0] and _w_volume(v, j)) or (not long and c[j] < bj[1])):
+                return i - j
+        return None
+
     ma_up = s150[-1] >= s150[-6] * 0.998          # no longer declining (rounding noise allowed)
     ma_rising = s150[-1] > s150[-6] * 1.002
     vol50 = lambda i: round(float(v[i] / v[i - 50:i].mean()), 1) if v[i - 50:i].mean() > 0 else None
@@ -1824,7 +1835,9 @@ def detect_weinstein(o, h, l, c, v, spy, cfg=CFG):
         test = _w_volume(v, i)
         if test and c[-1] > s150[-1] and c[-1] > s200[-1] and ma_up and c[-1] >= bo[0] * (1 - cfg["w_setup_gap"]) and rs_long:
             gap, unfilled = gap_info(i)
-            out["W2B"] = {"state": "breakout" if k == 1 else "hit", "pivot": round(bo[0], 2), "baseLow": round(bo[1], 2),
+            prev = prior_signal(i, True)
+            out["W2B"] = {"repeat": prev is not None, "prevDaysAgo": prev,
+                          "state": "breakout" if k == 1 else "hit", "pivot": round(bo[0], 2), "baseLow": round(bo[1], 2),
                           "baseDepth": bo[2], "baseDays": bo[3], "volTest": test, "vol": vol50(i), "daysAgo": k - 1,
                           "mrs": mrs_r, "gap": gap, "gapUnfilled": unfilled}
         break                    # a breakout without volume is one he avoids: not listed
@@ -1843,7 +1856,9 @@ def detect_weinstein(o, h, l, c, v, spy, cfg=CFG):
             if not bo or not c[i] < bo[1]:
                 continue
             if c[-1] < s150[-1] and c[-1] < s200[-1] and c[-1] <= bo[1] * (1 + cfg["w_setup_gap"]) and rs_short:
-                out["W4B"] = {"state": "breakout" if k == 1 else "hit", "support": round(bo[1], 2), "baseTop": round(bo[0], 2),
+                prev = prior_signal(i, False)
+                out["W4B"] = {"repeat": prev is not None, "prevDaysAgo": prev,
+                              "state": "breakout" if k == 1 else "hit", "support": round(bo[1], 2), "baseTop": round(bo[0], 2),
                               "baseDepth": bo[2], "baseDays": bo[3], "vol": vol50(i), "daysAgo": k - 1, "mrs": mrs_r,
                               "maRising": bool(ma_rising)}
             break
