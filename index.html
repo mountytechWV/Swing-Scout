@@ -1016,13 +1016,14 @@ const BADGE_INFO = {
         "$10+ (your floor), $10M+ a day, no market cap floor, no ADR cutoff.",
         "Gapped up 10%+ (open vs. prior close) within the last 5 trading days.",
         "Gap-day volume at least 3x the 50-day average (a nightly stand-in for his \"a day's volume in the first 15–20 minutes\").",
-        "Still trading above the gap-day low (his stop).",
+        "Today's close is above the gap-day low (his stop). A dip under it that has recovered still counts.",
         "Flags, not filters: \"quiet before\" (under +30% in 3 months and +50% in 6), \"repeat\" (another EP in the last 6 months), \"growth\" (EPS or sales +50%+), \"wide stop\" (gap-day low more than 1.5 ADRs away)."],
         states:"Filled = gapped today."},
   PSHORT:{name:"Parabolic Short", short:"Huge, fast run that's starting to crack", how:[
         "Up 50%+ off its 20-day low for stocks $2B and up; 300%+ for small caps under $2B.",
         "3 or more higher closes in a row (a red candle still counts if it closed higher).",
-        "Peak at least 20% above the 10 EMA (the badge also shows it in ADRs)."],
+        "Peak at least 20% above the 10 EMA (the badge also shows it in ADRs).",
+        "Watch list, not a signal to short on its own. In Swing Scout's backtest (2023-2026), shorting the crack at the close with a stop at that day's high lost money every year. He shorts intraday as the stock fails, and tells smaller accounts not to short at all."],
         states:"Outlined = still running (watch it). Filled red = the first red day after the run (closed below its open and below yesterday), the crack Qullamaggie shorts."},
   MM:  {name:"Minervini Trend Template", short:"Stock is in a confirmed Stage 2 uptrend", how:[
         "His universe: $12+ (he rarely buys under $12), 100k+ shares a day, no dollar volume or market cap floor. Stocks too quiet to trade (ADR under 1%) are left out, as on every scan.",
@@ -1226,7 +1227,8 @@ const BADGE_INFO = {
         "Group: fewer than half of its industry's stocks in Stage 1 or 2 (don't short a strong group).",
         "Still within 3% of the broken support, so it isn't already stretched.",
         "Failing rally (S4FR), his second short entry: within 60 days after a support break, the stock rallies back up to its falling 50-day or 200-day from at least 5% below, without closing above it for 20 days. The rally's high gets within 1% of the average, then it closes back below it in the lower half of the day's range, within the last 3 days. Only the first test of the average in 10 days counts. His stop is close: a close back above that average.",
-        "The 60-day window, the 1% and 5% distances and the one-test-per-rally rule are Swing Scout's numbers; he describes the pattern without them."],
+        "The 60-day window, the 1% and 5% distances and the one-test-per-rally rule are Swing Scout's numbers; he describes the pattern without them.",
+        "Information, not a signal to short on its own. In Swing Scout's backtest (2023-2026, mostly a rising market), breakdowns and failing rallies at the 50-day lost money; failing rallies at the 200-day held up on a small sample. It hasn't been tested in a real bear market yet."],
         states:"S4BD: outlined = sitting just above support, filled = broke down today. S4FR: filled = the rally failed today, outlined = failed in the last 3 days and still below the average."},
   TML: {name:"Liquid growth", short:"Heavily traded, fast-growing leader", how:[
         "Average daily dollar volume (20 days) of $100M or more.",
@@ -1593,7 +1595,7 @@ function detailParts(s){
     if(w.phase==="L20") line("KWARN", "Lost the 20 EMA", `first close below the 10 and 20 EMA (no extension first, weaker warning)`);
     if(w.s200Pct!=null && w.phase!=="X200" && (w.phase==="EXT"||w.phase==="EXH")) P.KWARN.body += `. ${w.s200Pct}% over the 200-day${w.ext10w!=null?`, ${w.ext10w}% over the 10-week EMA`:""}`; }
   if(b.KQ){ const q = b.KQ, fl = [];
-    if(q.shortFlag) fl.push("short flag"); if(q.marketOff) fl.push("market off: his Nasdaq 10/20 filter isn't green"); if(q.chaseDay) fl.push(`chase: already up ${fmt(q.dayChg,1)}% today, more than 1 ADR`);
+    if(q.shortFlag) fl.push("short flag"); if(q.marketOff) fl.push("market off: his Nasdaq 10/20 filter is yellow or red"); if(q.chaseDay) fl.push(`chase: already up ${fmt(q.dayChg,1)}% today, more than 1 ADR`);
     line("KQ", `KQ flag ${q.state}`, `pivot $${fmt(q.pivot)} (${sign(q.distPct)}), momentum rank ${q.momRank??"–"}, prior run +${fmt(q.priorMove,1)}%, base ${q.baseBars} bars / ${fmt(q.baseDepth,1)}% deep (gave back ${q.retrace}% of the run), surfing the ${(q.surf||[]).join("/")}, last 5 bars ${fmt(q.range5Adr,1)} ADRs, higher lows ${q.higherLows?"yes":"no"}, vol ${fmt(q.volRatio)}x${fl.length?". "+fl.join("; "):""}`); }
   if(b.MM){ const x = b.MM;
     line("MM", x.months>=5?"Trend Template (5-month)":"Trend Template", `200-day rising ${x.months||1} month${(x.months||1)>1?"s":""}, ${fmt(x.fromHigh,1)}% from 52-wk high, +${fmt(x.aboveLow,0)}% above low${x.rs90?", RS 90+":""}${x.rs13w!=null?`, RS line ${x.rs13w?"up":"down"} over 13 weeks${x.rs6w!=null?` (${x.rs6w?"up":"down"} over 6)`:""}`:""}`); }
@@ -1841,7 +1843,7 @@ const TRADER_HELP = [
    approach:"Momentum swing trader. He buys the strongest stocks as they break out of tight flags after a big move, buys Episodic Pivots (big gaps on news or earnings), and shorts parabolic runs once they crack. He sells part into strength after a few days and trails the rest with a short moving average.",
    avgs:"10 and 20-day EMA, 50-day SMA.",
    uni:"$10+ (your floor), $10M+ a day, no market cap floor. Flag breakouts also need ADR 5%+ and top 7% momentum.",
-   mkt:"His Nasdaq check (10-day vs. 20-day average and their slope). Flag breakouts are tagged \"market off\" when it isn't green.",
+   mkt:"His Nasdaq check (10-day vs. 20-day average and their slope). Flag breakouts are tagged \"market off\" when it's yellow or red (light still counts as on).",
    ours:"\"Surfing\" the averages, how tight a flag is, and the EP volume test (3x the 50-day stands in for his heavy first-15-minutes volume) are Swing Scout's numbers for things he judges on the chart.",
    cant:"His intraday entry on the opening-range high, how strong the news is behind a gap, and which theme the market is leaning on."},
   {id:"mm", codes:["MM","VCP","PP"],
