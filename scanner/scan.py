@@ -112,6 +112,7 @@ CFG = {
     "on_from_high": 0.15, "on_min_rs": 80, "on_eps_growth": 0.25, "on_sales_growth": 0.25,
     "on_rs_tag": 87,              # SOURCED the average big winner had RS 87
     "on_low_base": 5.0,           # EPS growth over 500% = tiny year-ago profit ("low base" tag)
+    "on_market_off": ("Correction", "Rally attempt", "Uptrend under pressure"),   # CWH/FB breakouts flagged in these QQQ states
     "on_nyse_price": 20,          # SOURCED $15 Nasdaq / $20 NYSE
 
     # TML (liquid growth)
@@ -2545,12 +2546,22 @@ def kell_market(df: pd.DataFrame | None, cfg=CFG) -> dict | None:
 
 def apply_market_flags(stocks: list[dict], etf_bars: dict, cfg=CFG) -> None:
     """Qullamaggie: flag KQ breakouts 'market off' when his Nasdaq filter is YELLOW or RED (EP / PSHORT unaffected).
+    O'Neil: flag CWH/FB breakouts 'market off' when the QQQ pulse is in a correction, a rally attempt, or under pressure.
     Kell shorts: tag whether QQQ is below its 20 EMA (his caution state), the market he'd lean short in."""
     km = kell_market(etf_bars.get("QQQ"), cfg)
     if km:
         for s in stocks:
             if "KSHORT" in s["badges"]:
                 s["badges"]["KSHORT"]["marketOk"] = km["below20"]
+    # O'Neil: don't buy breakouts while the market is in a correction (specs/oneil.md row 52). Flag CWH/FB breakouts,
+    # keep listing them (most good bases form then). Nasdaq 100 (QQQ) pulse, as in the 2026-12-19 backtest.
+    pq = market_pulse("Nasdaq 100", "QQQ", etf_bars.get("QQQ"), cfg) if etf_bars.get("QQQ") is not None else None
+    if pq and pq.get("status") in cfg["on_market_off"]:
+        for s in stocks:
+            for code in ("CWH", "FB"):
+                x = s["badges"].get(code)
+                if x and x.get("state") == "breakout":
+                    x["marketOff"], x["marketStatus"] = True, pq["status"]
     qm = qm_market(etf_bars.get("QQQ"), cfg)
     if not qm:
         return
