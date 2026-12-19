@@ -1214,6 +1214,7 @@ const BADGE_INFO = {
   W2B: {name:"Stage 2 breakout", short:"Weinstein: breaking out of a Stage 1 base above his long-term averages", how:[
         "Stage 1 base: a sideways range no more than 35% deep where the 30-week (150-day) average is flat (moved under 6%) and the closes whip back and forth across it (at least 2 crossings, most closes within 10% of it). The longest base that fits, from 40 up to 180 days, is used: \"the bigger the base, the better the move.\"",
         "Breakout: a close above the top of the base within the last 5 days, on his volume rule: more than 2x the prior week's average volume, or a breakout week at 2x+ its normal volume, or a 3-4 week build-up at 2x+. A breakout without volume is skipped, as he avoids those.",
+        "Tagged \"repeat\" when it already broke out in the 40 days before. After a breakout the base can slide up and the same move shows again as a \"new\" breakout. In Swing Scout's backtest, first breakouts did clearly better than repeats.",
         "Price above both the 150-day and 200-day averages, and the 150-day no longer declining.",
         "Mansfield relative strength (RS line vs. its 52-week average) above zero, or below zero but improving over 20 days.",
         "Group: at least half of its industry's stocks in Stage 1 or 2 (he doesn't buy in weak groups). Uses the sector when the industry is too small.",
@@ -1226,6 +1227,7 @@ const BADGE_INFO = {
         "Mansfield relative strength below zero or weakening. Late (4B) declines are left out: early Stage 4 is his ideal short.",
         "Group: fewer than half of its industry's stocks in Stage 1 or 2 (don't short a strong group).",
         "Still within 3% of the broken support, so it isn't already stretched.",
+        "Tagged \"repeat\" when it already broke down in the 40 days before. After a breakdown the range can slide down and the same move shows again as a \"new\" breakdown.",
         "Failing rally (S4FR), his second short entry: within 60 days after a support break, the stock rallies back up to its falling 50-day or 200-day from at least 5% below, without closing above it for 20 days. The rally's high gets within 1% of the average, then it closes back below it in the lower half of the day's range, within the last 3 days. Only the first test of the average in 10 days counts. His stop is close: a close back above that average.",
         "The 60-day window, the 1% and 5% distances and the one-test-per-rally rule are Swing Scout's numbers; he describes the pattern without them.",
         "Information, not a signal to short on its own. In Swing Scout's backtest (2023-2026, mostly a rising market), breakdowns and failing rallies at the 50-day lost money; failing rallies at the 200-day held up on a small sample. It hasn't been tested in a real bear market yet."],
@@ -1604,14 +1606,14 @@ function detailParts(s){
     line("ON", "O'Neil", `EPS growth ${x.epsGrowth}%, sales growth ${x.salesGrowth}% (latest quarter YoY)${t.length?". "+t.join(", "):""}`); }
   if(b.TML) line("TML", "Liquid growth", `sales growth ${b.TML.salesGrowth}%, $${fmt(b.TML.dollarVol,0)}M/day`);
   if(b.W2B){ const w = b.W2B, grp = w.groupPct!=null ? ` · group ${w.groupPct}% in Stage 1-2` : "";
-    line("W2B", w.state==="setup" ? "Stage 1 base, near breakout" : "Stage 2A breakout",
-      `${w.baseDays}-day base $${fmt(w.baseLow)}–$${fmt(w.pivot)} (${fmt(w.baseDepth,1)}% deep)${w.state==="setup" ? `, ${fmt(w.distPct)}% from the top` : `, broke out ${w.daysAgo ? w.daysAgo+"d ago" : "today"} (${esc(w.volTest)}, ${fmt(w.vol,1)}x the 50-day)${w.gap ? (w.gapUnfilled ? " on an unfilled gap" : " on a gap") : ""}`}${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
+    line("W2B", w.state==="setup" ? "Stage 1 base, near breakout" : w.repeat ? "Stage 2A breakout (repeat)" : "Stage 2A breakout",
+      `${w.baseDays}-day base $${fmt(w.baseLow)}–$${fmt(w.pivot)} (${fmt(w.baseDepth,1)}% deep)${w.state==="setup" ? `, ${fmt(w.distPct)}% from the top` : `, broke out ${w.daysAgo ? w.daysAgo+"d ago" : "today"} (${esc(w.volTest)}, ${fmt(w.vol,1)}x the 50-day)${w.gap ? (w.gapUnfilled ? " on an unfilled gap" : " on a gap") : ""}`}${w.repeat ? ` · repeat: it already broke out ${w.prevDaysAgo}d before this, so the base has slid up` : ""}${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
   if(b.W4B && b.W4B.type === "rally"){ const w = b.W4B, grp = w.groupPct!=null ? ` · group ${w.groupPct}% in Stage 1-2` : "";
     line("W4B", "Failing rally",
       `rallied to the ${w.maFalling ? "falling " : ""}${esc(w.ma)} ($${fmt(w.maLevel)}), high $${fmt(w.rallyHigh)}, and closed back below it ${w.daysAgo ? w.daysAgo+"d ago" : "today"} · stop: a close above the ${esc(w.ma)} · broke support $${fmt(w.support)} ${w.brokeDaysAgo}d ago${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
   else if(b.W4B){ const w = b.W4B, grp = w.groupPct!=null ? ` · group ${w.groupPct}% in Stage 1-2` : "";
-    line("W4B", w.state==="setup" ? "Stage 3 top, near breakdown" : "Stage 4 breakdown",
-      `${w.baseDays}-day top, support $${fmt(w.support)}${w.state==="setup" ? `, ${fmt(w.distPct)}% above it` : `, broke down ${w.daysAgo ? w.daysAgo+"d ago" : "today"}${w.vol!=null ? ` on ${fmt(w.vol,1)}x volume` : ""}`}${w.maRising ? " · 150-day still rising (expect a rally to short into)" : ""}${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
+    line("W4B", w.state==="setup" ? "Stage 3 top, near breakdown" : w.repeat ? "Stage 4 breakdown (repeat)" : "Stage 4 breakdown",
+      `${w.baseDays}-day top, support $${fmt(w.support)}${w.state==="setup" ? `, ${fmt(w.distPct)}% above it` : `, broke down ${w.daysAgo ? w.daysAgo+"d ago" : "today"}${w.vol!=null ? ` on ${fmt(w.vol,1)}x volume` : ""}`}${w.repeat ? ` · repeat: it already broke down ${w.prevDaysAgo}d before this, so the support level has slid down` : ""}${w.maRising ? " · 150-day still rising (expect a rally to short into)" : ""}${w.mrs!=null ? ` · Mansfield RS ${sign(w.mrs)}` : ""}${grp}`); }
   if(b.DB) line("DB", b.DB.state==="setup"?"Darvas: in box":"Darvas breakout", `box $${fmt(b.DB.boxBottom)}–$${fmt(b.DB.boxTop)} (${fmt(b.DB.boxHeight,1)}% tall)${b.DB.state==="setup"?`, ${fmt(b.DB.distPct)}% from top`:`, broke out ${b.DB.daysAgo?b.DB.daysAgo+"d ago":"today"} on ${fmt(b.DB.breakoutVol)}x vol`}`);
   if(b.PEG) line("PEG", b.PEG.earnings===false?"Non-earnings gap":"Power Earnings Gap", `${b.PEG.date}: +${fmt(b.PEG.gapPct,1)}% gap on ${fmt(b.PEG.volRatio,1)}x vol, range $${fmt(b.PEG.gapLow)}–$${fmt(b.PEG.gapHigh)}, earnings ${b.PEG.earnings===true?"confirmed":b.PEG.earnings===false?"not found":"unconfirmed"}`);
   if(b.SB4){ const x = b.SB4, fl = [];
