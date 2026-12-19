@@ -128,6 +128,7 @@ CFG = {
     "w_min_crosses": 2,           # APPROX ...and closes cross the 150-day at least twice ("whip back and forth")
     "w_recent": 5,                # OURS breakout/breakdown within the last 5 sessions
     "w_setup_gap": 0.03,          # OURS outlined: within 3% of the breakout/breakdown level
+    "w_failed_days": 10,          # OURS a setup that closed over an earlier base top in the last 10 days is tagged (2026-12-19 backtest)
     "w_repeat_days": 40,          # OURS a breakout/breakdown within 40 days of an earlier one is labeled a repeat (2026-12-19 backtest)
     "w_group_min": 3,             # OURS a group needs 3+ stocks with a stage to be judged (else its sector is used)
     "w_group_healthy": 50,
@@ -1846,6 +1847,14 @@ def detect_weinstein(o, h, l, c, v, spy, cfg=CFG):
         if (bo and bo[0] * (1 - cfg["w_setup_gap"]) <= c[-1] <= bo[0] and c[-1] > s150[-1] and ma_up and rs_long):
             out["W2B"] = {"state": "setup", "pivot": round(bo[0], 2), "baseLow": round(bo[1], 2), "baseDepth": bo[2],
                           "baseDays": bo[3], "distPct": round((c[-1] / bo[0] - 1) * 100, 2), "mrs": mrs_r}
+            # Already closed over an earlier base top (most often without his volume), and the pivot has since moved
+            # up to the new high. Tagged so it doesn't read as a fresh base.
+            for j in range(n - 2, max(0, n - 1 - cfg["w_failed_days"]) - 1, -1):
+                bj = base_at(j)
+                if bj and c[j] > bj[0]:
+                    out["W2B"].update({"failedBo": int(n - 1 - j), "failedPivot": round(bj[0], 2),
+                                       "failedVol": bool(_w_volume(v, j))})
+                    break
 
     # ---- Stage 4 breakdown (short). Volume is nice to have, not needed. 4B (late) declines are left out. ----
     st = (weinstein_stage(c) or {}).get("stage")
