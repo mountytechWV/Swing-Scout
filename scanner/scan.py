@@ -2337,7 +2337,14 @@ def apply_info(cands: list[dict], info: dict[str, dict], as_of: str, etf_chg: di
         # well after the download window (a recent listing)
         first = None
         if i.get("ipoTs"):
-            first = dt.datetime.fromtimestamp(i["ipoTs"], dt.timezone.utc).date()
+            # Epoch arithmetic, not fromtimestamp: Windows refuses dates before 1970 (old listings have
+            # negative timestamps), which stopped the PC scan on 2026-12-19
+            try:
+                ts = float(i["ipoTs"])
+                ts = ts / 1000 if abs(ts) > 1e11 else ts       # milliseconds, just in case
+                first = (dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc) + dt.timedelta(seconds=ts)).date()
+            except (TypeError, ValueError, OverflowError):
+                first = None
         elif s.get("_firstBar"):
             fb = dt.date.fromisoformat(s["_firstBar"])
             if (asof_d - fb).days < cfg["history_days"] - 30:

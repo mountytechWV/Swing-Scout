@@ -11,7 +11,8 @@ When lookups happen (Jeff, 2026-12-19):
 Source: Yahoo (yfinance Ticker.options, which handles the cookie + crumb). Any expiration date = has options,
 an empty list = no options. Tickers Yahoo fails on get one try on Massive when MASSIVE_API_KEY is set
 (options contracts reference, filtered by underlying ticker); the free tier allows about 5 calls a minute,
-so Massive only covers a small number of misses per run.
+so Massive only covers a small number of misses per run. The key is shared with Leverage Scout, so the first
+"too many requests" answer stops Massive for the rest of the run instead of retrying.
 """
 from __future__ import annotations
 
@@ -95,6 +96,8 @@ def massive_one(t: str, key: str):
                              params={"underlying_ticker": t, "limit": 1, "apiKey": key}, timeout=20)
             if r.status_code in (401, 403):
                 return "denied"
+            if r.status_code == 429:      # the key is busy (e.g. Leverage Scout's nightly run): give way
+                return "busy"
             if r.status_code == 200:
                 return bool((r.json() or {}).get("results"))
         except Exception:
@@ -139,6 +142,9 @@ def update(opts: dict, tickers: list[str], as_of: dt.date, yahoo=yahoo_one, mass
             ans = massive(t, key)
             if ans == "denied":
                 print("  Massive refused the options lookup (plan or key); skipping it this run", flush=True)
+                break
+            if ans == "busy":
+                print("  Massive key is busy (rate limit, maybe Leverage Scout); stopping Massive for this run", flush=True)
                 break
             if ans is not None:
                 opts[t] = {"opt": ans, "checked": today}
