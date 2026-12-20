@@ -56,6 +56,9 @@ jobs:
       - name: Run scan
         if: steps.gate.outputs.go == '1'
         # Scheduled runs wait up to 2 hours for prices; manual runs check once and scan right away
+        env:
+          # Optional backup for options lookups Yahoo fails on (repo Settings > Secrets > Actions)
+          MASSIVE_API_KEY: ${{ secrets.MASSIVE_API_KEY }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             python scanner/scan.py --nightly --wait-min 120
