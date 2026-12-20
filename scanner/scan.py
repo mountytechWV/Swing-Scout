@@ -450,6 +450,8 @@ def _fetch_info_once(tickers: list[str], workers: int = 8) -> dict[str, dict]:
                     "earningsTs": [x for x in ts if x],
                     "shares": i.get("sharesOutstanding"),
                     "shortFloat": i.get("shortPercentOfFloat"), "shortRatio": i.get("shortRatio"),
+                    "floatShares": i.get("floatShares"),
+                    "ipoTs": (i.get("firstTradeDateMilliseconds") or 0) / 1000 or i.get("firstTradeDateEpochUtc"),
                 }
             except Exception:
                 time.sleep(2)
@@ -2279,6 +2281,10 @@ def technical_pass(bars: dict[str, pd.DataFrame], names: dict[str, str], cfg=CFG
             "ext10": round((c[-1] / ema(c, 10)[-1] - 1) * 100, 1),
             "ext20": round((c[-1] / ema(c, 20)[-1] - 1) * 100, 1),
             "ext50": round((c[-1] / s50[-1] - 1) * 100, 1) if np.isfinite(s50[-1]) else None,
+            "ext200": round((c[-1] / s200[-1] - 1) * 100, 1) if np.isfinite(s200[-1]) else None,
+            "gapPct": round((o[-1] / c[-2] - 1) * 100, 1) if c[-2] > 0 else None,
+            "floatM": None, "ipoDays": None, "epsG": None, "salesG": None, "opt": None,
+            "_firstBar": str(pd.Timestamp(r["dates"][0]).date()),
             "shortFloat": None, "shortRatio": None, "newIn": [], "isNew": False,
             "sector": None, "industry": None, "sectorEtf": None, "marketCap": None, "erDays": None,
             "badges": b, "_on": on_cand, "_tml": tml_cand, "_quiet": quiet_adr(h, l, c, cfg),
@@ -2325,6 +2331,19 @@ def apply_info(cands: list[dict], info: dict[str, dict], as_of: str, etf_chg: di
             s["shortFloat"] = round(i["shortFloat"] * 100, 1)
         if i.get("shortRatio") is not None:
             s["shortRatio"] = round(i["shortRatio"], 1)
+        if i.get("floatShares"):
+            s["floatM"] = round(i["floatShares"] / 1e6, 1)
+        # Days since the first trade: Yahoo's first-trade date, else the first saved bar when history starts
+        # well after the download window (a recent listing)
+        first = None
+        if i.get("ipoTs"):
+            first = dt.datetime.fromtimestamp(i["ipoTs"], dt.timezone.utc).date()
+        elif s.get("_firstBar"):
+            fb = dt.date.fromisoformat(s["_firstBar"])
+            if (asof_d - fb).days < cfg["history_days"] - 30:
+                first = fb
+        if first:
+            s["ipoDays"] = max((asof_d - first).days, 0)
         eps, sales = i.get("epsGrowth"), i.get("salesGrowth")
         roe = i.get("roe")
         # O'Neil's earnings test is per share (his C). Yahoo's earningsQuarterlyGrowth is net income, so use the
@@ -2332,6 +2351,10 @@ def apply_info(cands: list[dict], info: dict[str, dict], as_of: str, etf_chg: di
         ps_eps = i.get("epsPS")
         on_eps = ps_eps["growth"] if ps_eps else eps
         on_basis = "per share" if ps_eps else "net income"
+        if on_eps is not None:        # latest quarter vs a year ago, for the EPS growth filter
+            s["epsG"] = round(on_eps * 100)
+        if sales is not None:
+            s["salesG"] = round(sales * 100)
         if s["_on"] and on_eps is not None and sales is not None \
                 and on_eps >= cfg["on_eps_growth"] and sales >= cfg["on_sales_growth"]:
             s["badges"]["ON"] = {"state": "hit", "epsGrowth": round(on_eps * 100), "salesGrowth": round(sales * 100),
@@ -2447,6 +2470,7 @@ def cap_per_scan(stocks: list[dict], cfg=CFG, removed: list | None = None) -> li
         s.pop("_on", None)
         s.pop("_tml", None)
         s.pop("_rsDown", None)
+        s.pop("_firstBar", None)
     return sorted(out, key=lambda s: (-s["score"], -s["rs"]))
 
 
@@ -2454,7 +2478,8 @@ def cap_per_scan(stocks: list[dict], cfg=CFG, removed: list | None = None) -> li
 # Company profile cache (sector / industry / shares) for the whole universe
 # --------------------------------------------------------------------------
 # Growth and earnings dates are only a backup for nights when Yahoo blocks the lookups
-PROFILE_KEYS = ("sector", "industry", "name", "shares", "epsGrowth", "salesGrowth", "roe", "earningsTs")
+PROFILE_KEYS = ("sector", "industry", "name", "shares", "epsGrowth", "salesGrowth", "roe", "earningsTs",
+                "floatShares", "ipoTs")
 
 
 def load_profiles() -> dict:
@@ -3073,6 +3098,12 @@ def run_scan(args):
     print(f"too quiet, left out: {len(removed)}" + (f" ({' '.join(x['t'] for x in removed)})" if removed else ""))
     verify_earnings(stocks)
     extend_hv(stocks, (dt.date.today() - dt.timedelta(days=int(365.25 * 5) + 20)).isoformat(), bars_fn)
+    import options
+    opts = options.load()
+    opt_tickers = sorted({u["ticker"] for u in uni} | {s["ticker"] for s in stocks})
+    fresh["options"] = options.update(opts, opt_tickers, dt.date.fromisoformat(as_of))
+    options.save(opts)
+    options.tag(stocks, opts)
     groups = compute_groups(uni, profiles, {s["ticker"] for s in stocks})
     kell_focus(stocks, groups)
     etf_tab = etf_table({k: v for k, v in etf_bars.items() if v is not None}, uni)

@@ -157,6 +157,7 @@ select:hover,input:hover{border-color:var(--border-strong)} select:focus,input:f
 .bd.more{color:var(--text-secondary);border-color:var(--border-strong);cursor:pointer}
 .bd.hint{color:var(--text-secondary);border-color:var(--border-strong);border-style:dashed;opacity:.6;cursor:pointer}
 .bd.hint:hover{opacity:1}
+.opttag{font:800 8.5px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--text-muted);border:1px dashed var(--border-strong);border-radius:4px;padding:2px 4px;margin-left:6px;vertical-align:2px;letter-spacing:.5px}
 .newtag{font:800 8.5px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--accent-soft);color:var(--accent-text);border:1px solid var(--accent-line);border-radius:4px;padding:2px 4px;margin-left:6px;vertical-align:2px;letter-spacing:.5px}
 .er{font-weight:700} .er.e1{color:var(--bear-red)} .er.e2{color:var(--warn-amber)} .er.e3{color:var(--text-muted)}
 .st-1{color:var(--text-muted)} .st-2{color:var(--bull-bright)} .st-2C{color:var(--purple)} .st-3{color:var(--blue)} .st-4{color:var(--bear-red)}
@@ -292,6 +293,9 @@ body.compact .tline{margin-top:3px}
 .fpanel label.f{display:flex;flex-direction:column;gap:4px;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700}
 .fpanel label.f select,.fpanel label.f input{width:100%;text-transform:none;letter-spacing:0;font-weight:400}
 .fpanel .pair{display:flex;gap:6px;align-items:center} .fpanel .pair span{color:var(--text-muted);text-transform:none}
+.fpanel .optf{display:flex;flex-direction:column;gap:4px;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700}
+.fpanel .optf .pk{grid-column:auto}
+@media (min-width:700px){ .fpanel .optf{grid-column:span 2} }
 .fpanel .checks{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}
 .fpanel .fsec{grid-column:1 / -1;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--accent-primary);font-weight:700;margin-top:2px;border-top:1px solid var(--border-subtle);padding-top:10px}
 .fpanel .fsec:first-child{border-top:0;padding-top:0;margin-top:0}
@@ -603,7 +607,6 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
             <select id="fRs" aria-label="Minimum RS"><option value="0">Min RS: any</option><option value="70">Min RS: 70+</option><option value="80">Min RS: 80+</option><option value="90">Min RS: 90+</option></select>
             <select id="fVol" aria-label="Minimum dollar volume"><option value="0">Min $Vol: any</option><option value="20">Min $Vol: $20M+</option><option value="50">Min $Vol: $50M+</option><option value="100">Min $Vol: $100M+</option><option value="250">Min $Vol: $250M+</option></select>
             <select id="fStage" aria-label="Stage"><option value="">Stage: any</option><option value="2">Stage 2</option><option value="12">Stage 1–2</option><option value="34">Stage 3–4</option></select>
-            <label class="tgl" id="fErWrap"><input type="checkbox" id="fEr">Hide ER &lt; 5d</label>
             <input id="search" placeholder="Ticker" autocapitalize="characters" aria-label="Search ticker" style="width:88px">
             <button class="iconbtn" id="moreBtn" title="Price, market cap, sector, moving averages and more">More filters</button>
             <button class="iconbtn" id="arrBtn" title="Change the order of the scan columns">Arrange</button>
@@ -727,7 +730,7 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
             <dt>Board or Table</dt><dd><b>Board</b> shows one card per scan. <b>Table</b> shows one row per stock with extra numbers to sort on. On the board, <b>Columns: grid</b> wraps the cards and <b>side by side</b> scrolls them sideways (use &#9664; &#9654; or the arrow keys).</dd>
             <dt>Category chips</dt><dd><b>All badges, Momentum, Bases &amp; Patterns, RS &amp; Leadership, Short / Risk</b> choose which tables show.</dd>
             <dt>Pick badges</dt><dd>Choose one or more badges to keep only the stocks that have <b>all</b> of them, for example MM plus RSNH.</dd>
-            <dt>Filters</dt><dd>Minimum RS, minimum dollar volume, Weinstein stage, hide stocks with earnings in under 5 days, and a ticker search. <b>More filters</b> adds price, market cap, ADR, sector, theme, industry, group strength, the 20 EMA and 50-day, distance from the high, 1-month change, relative volume, how many scans, short interest, RS rising and new today.</dd>
+            <dt>Filters</dt><dd>Minimum RS, minimum dollar volume, Weinstein stage and a ticker search. <b>More filters</b> adds price, market cap, ADR, sector, theme, industry, group strength, the 20 EMA, 50-day and 200-day, distance from the high, 1-month change, today's move (gap up 4%+, or not chasing: up less than 1 ADR today), relative volume, how many scans, short interest, float, IPO date, latest-quarter EPS and sales growth, RS rising and new today. <b>Earnings &amp; options</b>: hide stocks reporting within 3, 5 or 10 days (or show only those reporting within 5), and pick any mix of Has options / No options / Unknown. Options come from Yahoo; unknown stocks are retried every night, and every answer is rechecked on the first trading Friday of each month. The Unknown toggle only shows when some stocks on that date haven't been checked.</dd>
             <dt>Arrange</dt><dd>Move the tables into the order you like with the arrows (on a computer you can also drag a table by its header). One order is used everywhere.</dd>
             <dt>Badges and Settings buttons</dt><dd>The <b>Badges</b> button in the header opens the badge guide straight away (the same guide as Help &rarr; Badges). The <b>&#9776; Menu</b> button opens this panel: Settings, Help, Install and About. The link to all MountyTech apps is at the top of About.</dd>
             <dt>Each table</dt><dd>Lists up to 60 stocks. Its badge sits in front of the name; click it for what the scan looks for. At the bottom it lists what dropped off since the previous scan.</dd>
@@ -1314,7 +1317,7 @@ const EXTRA_INFO = {
   "X:ER":{name:"ER-n (earnings)", short:"Earnings in n calendar days", what:"How many calendar days until the company's next earnings report, from Yahoo's calendar. Swing trades held through earnings can gap hard either way.", how:[
     "Shown when earnings are within 14 days.",
     "Red = 3 days or less, amber = 4–7 days, slate = 8–14 days.",
-    "\"Hide ER < 5d\" in the Scans filters hides stocks reporting in under 5 days."]},
+    "More filters > Earnings (ER) can hide stocks reporting within 3, 5 or 10 days, or show only those reporting within 5."]},
   "X:SI":{name:"SI · DTC (short interest)", short:"Short interest % of float and days to cover", what:"How crowded the short side is. Shown on short lists and in the table. High short interest can fuel squeezes against shorts.", how:[
     "SI = shares sold short as a % of the float (from Yahoo, updated twice a month).",
     "DTC = days to cover: shares short ÷ average daily volume.",
@@ -1413,12 +1416,14 @@ const SECTOR_COLORS = new Proxy([], {get: (_, k) => k === "length" ? pal().secto
 const touch = window.matchMedia("(hover:none)").matches;
 const state = { data:null, status:null, view:"scans", trader:"all", scan:null, sort:"score", q:"", layout:"grid", mode:"board",
   f:{}, tsort:null, open:new Set(), order:[], my:[], myOpen:false, boards:[], brdOpen:false, sideShut:[] };
-const F_DEFAULT = {rs:0, vol:0, stage:"", er:false, cat:"all",
+const F_DEFAULT = {rs:0, vol:0, stage:"", er:0, cat:"all",
   pmin:"", pmax:"", mcmin:0, mcmax:0, sector:"", industry:"", theme:"", grp:0,
-  ma20:"", ma50:"", adr:0, hi:0, rvol:0, m1:"", rsup:false, newOnly:false, multi:0, si:0, badges:[], ball:true, bonly:false};
+  ma20:"", ma50:"", ma200:"", adr:0, hi:0, rvol:0, m1:"", rsup:false, newOnly:false, multi:0, si:0,
+  flt:0, ipo:"", today:"", eg:"", opt:[], badges:[], ball:true, bonly:false};
 state.f = {...F_DEFAULT};
 /* which filters live in the "More filters" panel (for the count on its button) */
-const MORE_KEYS = ["pmin","pmax","mcmin","mcmax","sector","industry","theme","grp","ma20","ma50","adr","hi","rvol","m1","rsup","newOnly","multi","si"];
+const MORE_KEYS = ["pmin","pmax","mcmin","mcmax","sector","industry","theme","grp","ma20","ma50","ma200","adr","hi","rvol","m1","rsup","newOnly","multi","si",
+  "flt","ipo","today","eg","er","opt"];
 
 const fmt = (n,d=2) => { if(n==null) return "–"; const t = Number(n).toFixed(d); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; };
 const sign = n => n==null ? "–" : (n>0?"+":"") + fmt(n, Math.abs(n)>=100?0:1) + "%";
@@ -1574,6 +1579,11 @@ function rsBlock(s){
   if(d20 != null) L.push(`<div class="setup"><span class="t" style="color:${pal().blue}">RS rank ${s.rs}</span> · ${d5>=0?"+":""}${d5} in 1 week, ${d20>=0?"+":""}${d20} in 4 weeks (was ${s.rs20})</div>`);
   if(s.rsLineVsHigh != null) L.push(`<div class="setup"><span class="t" style="color:${pal().purple}">RS line vs SPY</span> · ${s.rsLineVsHigh >= -0.1 ? "at a 52-week high" : `${Math.abs(s.rsLineVsHigh)}% below its 52-week high`}${s.badges.RSNH && s.badges.RSNH.lead ? `, leading price (still ${Math.abs(s.badges.RSNH.priceFromHigh)}% below its high)` : ""}</div>`);
   if(s.downDays) L.push(`<div class="setup"><span class="t c-DDS">Market down days</span> · ${s.downDays.days} in the last 25 sessions (SPY ${s.downDays.spySum}%): stock ${s.downDays.stockSum>=0?"+":""}${s.downDays.stockSum}%, up on ${s.downDays.upDays} of them (captured ${s.downDays.capture}% of the drop)</div>`);
+  { const bits = [s.floatM != null ? `Float ${s.floatM >= 1000 ? fmt(s.floatM/1000,2)+"B" : fmt(s.floatM,1)+"M"}` : "",
+      s.ipoDays != null && s.ipoDays <= 365 ? `IPO ${s.ipoDays} days ago` : "",
+      `Options: ${s.opt === true ? "yes" : s.opt === false ? "none" : "not known yet"}`,
+      s.epsG != null || s.salesG != null ? `Latest qtr EPS ${s.epsG != null ? (s.epsG>=0?"+":"")+s.epsG+"%" : "–"}, sales ${s.salesG != null ? (s.salesG>=0?"+":"")+s.salesG+"%" : "–"}` : ""].filter(Boolean);
+    L.push(`<div class="setup"><span class="t" style="color:${pal().muted}">Shares &amp; listing</span> · ${bits.join(" · ")}</div>`); }
   if(s.shortFloat != null || s.shortRatio != null) L.push(`<div class="setup"><span class="t" style="color:${pal().fam.short}">Short interest</span> · ${s.shortFloat != null ? s.shortFloat + "% of float" : "–"} · ${s.shortRatio != null ? s.shortRatio + " days to cover" : "–"}${s.shortFloat >= 20 ? " (crowded, squeeze risk)" : ""}</div>`);
   return L.length || s.rsLine ? `<div class="rsbox">${rsSpark(s)}${s.rsLine ? `<div class="sub">RS line (price ÷ SPY), last 60 days</div>` : ""}${L.join("")}</div>` : "";
 }
@@ -1692,7 +1702,7 @@ function rowHTML(s, skip){
     <div class="head">
       <div class="rmain">
         <div class="brow" data-t="${esc(s.ticker)}">${badgeList(s, skip)}</div>
-        <div class="tline">${tk}${etf}${isNew && state.data.prevDate ? `<span class="newtag" title="New since ${esc(state.data.prevDate)}" data-info="X:NEW">NEW</span>` : ""}</div>
+        <div class="tline">${tk}${etf}${isNew && state.data.prevDate ? `<span class="newtag" title="New since ${esc(state.data.prevDate)}" data-info="X:NEW">NEW</span>` : ""}${optKey(s) === "unk" && optPicks().includes("unk") ? `<span class="opttag" title="Not known yet whether this stock has listed options">opt?</span>` : ""}</div>
         <div class="meta">${meta}</div>
       </div>
       <div class="scorebox">${scoreHTML(s, skip)}${st ? `<span class="stg" data-info="X:STAGE" style="cursor:pointer">Stg <b class="${stCls(st)}">${st}</b></span>` : ""}</div>
@@ -2080,7 +2090,17 @@ function columns(){
   codes = orderCodes(codes);
   return codes.map(c => ({...scanMeta(c), rows: scanRows(c)}));
 }
-const moreCount = () => MORE_KEYS.filter(k => state.f[k] !== F_DEFAULT[k] && state.f[k] !== "" ).length;
+const moreCount = () => MORE_KEYS.filter(k => Array.isArray(F_DEFAULT[k]) ? optPicks().length : (state.f[k] !== F_DEFAULT[k] && state.f[k] !== "")).length;
+/* Options status per stock: true = has options, false = none, null/missing = not known yet */
+const optKey = s => s.opt === true ? "yes" : s.opt === false ? "no" : "unk";
+function optCounts(){
+  const d = state.data; if(!d) return {yes:0, no:0, unk:0};
+  if(d._optN) return d._optN;
+  const n = {yes:0, no:0, unk:0}; d.stocks.forEach(s => n[optKey(s)]++);
+  return d._optN = n;
+}
+/* the ticked Options toggles that apply now (Unknown is ignored while no stock on this date is unknown) */
+const optPicks = () => (state.f.opt || []).filter(k => k !== "unk" || optCounts().unk > 0);
 /* ---------- Column order (saved in light browser storage; one order used everywhere) ---------- */
 function orderCodes(codes){
   const o = state.order; if(!o.length) return codes;
@@ -2100,7 +2120,7 @@ function shiftCode(code, dir){
   moveCode(code, shown[j], dir > 0);
 }
 function resetOrder(){ state.order = []; store.set("order", "[]"); }
-function filtersOn(){ const f = state.f; return !!(f.rs || f.vol || f.stage || f.er || (f.badges || []).length || moreCount()); }
+function filtersOn(){ const f = state.f; return !!(f.rs || f.vol || f.stage || (f.badges || []).length || moreCount()); }
 let THEME_OF = {}, GRP_OF = {};
 function buildGroupMaps(){
   THEME_OF = {}; GRP_OF = {};
@@ -2118,7 +2138,6 @@ function passFilters(s){
   if(f.stage === "2" && st[0] !== "2") return false;
   if(f.stage === "12" && !["1","2"].includes(st[0])) return false;
   if(f.stage === "34" && !["3","4"].includes(st[0])) return false;
-  if(f.er && s.erDays != null && s.erDays < 5) return false;
   /* More filters (a missing number on older scan dates passes, so old dates still show) */
   if(f.pmin !== "" && s.close < +f.pmin) return false;
   if(f.pmax !== "" && s.close > +f.pmax) return false;
@@ -2138,6 +2157,22 @@ function passFilters(s){
   if(f.newOnly && !s.isNew) return false;
   if(f.multi && Object.keys(s.badges).filter(k => !nonBadge.has(k)).length < f.multi) return false;
   if(f.si && (s.shortFloat ?? 0) < f.si) return false;
+  if(!maPass(f.ma200, s.ext200)) return false;
+  if(f.flt && s.floatM != null && s.floatM > f.flt) return false;
+  if(f.ipo === "1y" && !(s.ipoDays != null && s.ipoDays <= 365)) return false;
+  if(f.ipo === "hide" && s.ipoDays != null && s.ipoDays <= 365) return false;
+  if(f.today === "gap4" && !(s.gapPct != null && s.gapPct >= 4)) return false;
+  if(f.today === "nochase" && s.adr && s.chg > s.adr) return false;
+  if(f.eg){ const [which, min] = f.eg.split(":"), m = +min;
+    const e = s.epsG, sl = s.salesG;
+    if(which === "eps" && e != null && e < m) return false;
+    if(which === "sales" && sl != null && sl < m) return false;
+    if(which === "both" && ((e != null && e < m) || (sl != null && sl < m))) return false; }
+  /* earnings: positive = hide stocks reporting within that many days; negative = only those reporting within it */
+  if(f.er > 0 && s.erDays != null && s.erDays <= f.er) return false;
+  if(f.er < 0 && !(s.erDays != null && s.erDays <= -f.er)) return false;
+  const op = optPicks();
+  if(op.length && !op.includes(optKey(s))) return false;
   return true;
 }
 function sortRows(rows){ const key = sorters[state.sort]; return rows.filter(s => (!state.q || s.ticker.includes(state.q)) && passFilters(s)).sort((a,b) => key(a)-key(b)); }
@@ -2332,7 +2367,6 @@ function setMode(mode){
 function saveFilters(){ store.set("filters", JSON.stringify(state.f)); }
 function syncFilterInputs(){
   $("#fRs").value = state.f.rs; $("#fVol").value = state.f.vol; $("#fStage").value = state.f.stage;
-  $("#fEr").checked = state.f.er; $("#fErWrap").classList.toggle("on", state.f.er);
 }
 function pickTrader(id, scan){
   state.trader = id; state.scan = scan || null; state.tsort = null;
@@ -2619,9 +2653,9 @@ $("#cats").onclick = e => {
   if(e.target.closest("[data-bclear]")){ state.f.badges = []; state.f.bonly = false; saveFilters(); renderScans(); fitBadges(); return; }
   const c = e.target.closest("[data-cat]"); if(!c) return; state.f.cat = c.dataset.cat; saveFilters(); document.body.classList.toggle("shortctx", isShortCtx()); renderScans(); fitBadges(); };
 $("#viewSeg").onclick = e => { const b = e.target.closest("[data-mode]"); if(b) setMode(b.dataset.mode); };
-const onFilter = () => { state.f.rs = +$("#fRs").value; state.f.vol = +$("#fVol").value; state.f.stage = $("#fStage").value; state.f.er = $("#fEr").checked;
-  $("#fErWrap").classList.toggle("on", state.f.er); saveFilters(); renderScans(); fitBadges(); };
-["#fRs","#fVol","#fStage","#fEr"].forEach(id => $(id).onchange = onFilter);
+const onFilter = () => { state.f.rs = +$("#fRs").value; state.f.vol = +$("#fVol").value; state.f.stage = $("#fStage").value;
+  saveFilters(); renderScans(); fitBadges(); };
+["#fRs","#fVol","#fStage"].forEach(id => $(id).onchange = onFilter);
 $("#sort").onchange = e => { state.sort = e.target.value; state.tsort = null; store.set("sort", state.sort); renderScans(); fitBadges(); };
 $("#search").oninput = e => { state.q = e.target.value.trim().toUpperCase(); renderScans(); fitBadges(); };
 $("#layout").onchange = e => { applyLayout(e.target.value); fitBadges(); };
@@ -2678,6 +2712,7 @@ function renderFilterPanel(){
   const lab = (t, inner) => `<label class="f">${t}${inner}</label>`;
   const chk = (k, t) => `<label class="tgl ${f[k]?"on":""}"><input type="checkbox" data-f="${k}" ${f[k]?"checked":""}>${t}</label>`;
   const ma = k => sel(k, [["","Any"],["above","Price above it"],["below","Price below it"],["near","Within 3% (pullback zone)"]]);
+  const oc = optCounts();
   $("#fpanel").innerHTML = `
     <div class="fsec">Price &amp; size</div>
     ${lab("Price ($)", `<div class="pair"><input type="number" min="0" step="1" placeholder="Min" data-f="pmin" value="${esc(f.pmin)}"><span>to</span><input type="number" min="0" step="1" placeholder="Max" data-f="pmax" value="${esc(f.pmax)}"></div>`)}
@@ -2692,23 +2727,36 @@ function renderFilterPanel(){
     ${lab("20 EMA", ma("ma20"))}
     ${lab("50-day", ma("ma50"))}
     ${lab("From 52-week high", sel("hi", [[0,"Any"],[5,"Within 5%"],[10,"Within 10%"],[15,"Within 15%"],[25,"Within 25%"]]))}
+    ${lab("200-day", ma("ma200"))}
     ${lab("1-month change", sel("m1", [["","Any"],[0,"Up (0%+)"],[10,"10%+"],[20,"20%+"],[30,"30%+"]]))}
+    ${lab("Today's move", sel("today", [["","Any"],["gap4","Gapped up 4%+"],["nochase","Not chasing (up less than 1 ADR)"]]))}
     <div class="fsec">Volume, strength &amp; more</div>
     ${lab("Relative volume today", sel("rvol", [[0,"Any"],[1,"1x+ (above average)"],[1.5,"1.5x+"],[2,"2x+"],[3,"3x+"]]))}
     ${lab("In how many scans", sel("multi", [[0,"Any"],[2,"2+ badges"],[3,"3+ badges"],[4,"4+ badges"]]))}
     ${lab("Short interest (% of float)", sel("si", [[0,"Any"],[5,"5%+"],[10,"10%+"],[20,"20%+ (crowded)"]]))}
+    ${lab("Float", sel("flt", [[0,"Any"],[10,"Under 10M shares"],[25,"Under 25M"],[50,"Under 50M"],[100,"Under 100M"]]))}
+    ${lab("IPO date", sel("ipo", [["","Any"],["1y","IPO within 1 year"],["hide","Hide IPOs under 1 year"]]))}
+    ${lab("Earnings growth (latest qtr)", sel("eg", [["","Any"],["eps:25","EPS 25%+"],["eps:50","EPS 50%+"],["sales:25","Sales 25%+"],["sales:50","Sales 50%+"],["both:25","EPS and sales 25%+"]]))}
     <div class="checks">${chk("rsup","RS rising (4 wk)")}${chk("newOnly","New today only")}</div>
-    <div class="fend"><button class="iconbtn" id="fClear">Clear more filters</button><span class="sub">Older scan dates are missing some numbers (RVol, moving averages); those stocks aren't hidden.</span></div>`;
+    <div class="fsec">Earnings &amp; options</div>
+    ${lab("Earnings (ER)", sel("er", [[0,"Any"],[3,"Hide within 3 days"],[5,"Hide within 5 days"],[10,"Hide within 10 days"],[-5,"Only reporting within 5 days"]]))}
+    <div class="f optf">Options<div class="pk">${[["yes","Has options"],["no","No options"],["unk","Unknown"]]
+      .filter(([k]) => k !== "unk" || oc.unk > 0)
+      .map(([k,t]) => `<label class="${(f.opt||[]).includes(k)?"on":""}"><input type="checkbox" data-opt="${k}" ${(f.opt||[]).includes(k)?"checked":""}>${t} <span class="n">${oc[k]}</span></label>`).join("")}</div></div>
+    <div class="fend"><button class="iconbtn" id="fClear">Clear more filters</button><span class="sub">Older scan dates are missing some numbers (RVol, moving averages, float, growth); those stocks aren't hidden. Options toggles: tick none to show all.</span></div>`;
 }
 $("#moreBtn").onclick = () => { const p = $("#fpanel"); p.hidden = !p.hidden; if(!p.hidden) renderFilterPanel(); renderScans(); };
 $("#fpanel").onchange = e => {
+  const ok = e.target.dataset.opt;
+  if(ok){ const set = new Set(state.f.opt || []); e.target.checked ? set.add(ok) : set.delete(ok);
+    state.f.opt = ["yes","no","unk"].filter(x => set.has(x)); saveFilters(); renderFilterPanel(); renderScans(); fitBadges(); return; }
   const k = e.target.dataset.f; if(!k) return;
   const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   state.f[k] = typeof F_DEFAULT[k] === "number" ? +v : v;
   if(k === "sector"){ state.f.industry = ""; state.f.theme = ""; }
   saveFilters(); renderFilterPanel(); renderScans(); fitBadges();
 };
-$("#fpanel").onclick = e => { if(e.target.id === "fClear"){ MORE_KEYS.forEach(k => state.f[k] = F_DEFAULT[k]); saveFilters(); renderFilterPanel(); renderScans(); fitBadges(); } };
+$("#fpanel").onclick = e => { if(e.target.id === "fClear"){ MORE_KEYS.forEach(k => state.f[k] = Array.isArray(F_DEFAULT[k]) ? [] : F_DEFAULT[k]); saveFilters(); renderFilterPanel(); renderScans(); fitBadges(); } };
 
 /* ---------- Arrange columns ---------- */
 function renderArrange(){
@@ -2740,6 +2788,9 @@ $("#cols").addEventListener("dragend", () => { dragCode = null; $$("#cols .col")
 /* ---------- Start ---------- */
 loadSettings();
 try{ Object.assign(state.f, JSON.parse(store.get("filters") || "{}")); }catch{}
+/* the old "Hide ER < 5d" checkbox becomes "Hide earnings within 5 days" */
+if(state.f.er === true) state.f.er = 5; else if(typeof state.f.er !== "number") state.f.er = 0;
+if(!Array.isArray(state.f.opt)) state.f.opt = [];
 try{ state.order = JSON.parse(store.get("order") || "[]"); }catch{ state.order = []; }
 state.sort = store.get("sort") || "score"; $("#sort").value = state.sort;
 syncFilterInputs();
