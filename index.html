@@ -155,6 +155,8 @@ select:hover,input:hover{border-color:var(--border-strong)} select:focus,input:f
 .bd[data-code],.bd[data-gkey]{cursor:pointer}
 .bd[data-code]:hover,.bd[data-gkey]:hover{background:var(--ct)}
 .bd.more{color:var(--text-secondary);border-color:var(--border-strong);cursor:pointer}
+.bd.hint{color:var(--text-secondary);border-color:var(--border-strong);border-style:dashed;opacity:.6;cursor:pointer}
+.bd.hint:hover{opacity:1}
 .newtag{font:800 8.5px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--accent-soft);color:var(--accent-text);border:1px solid var(--accent-line);border-radius:4px;padding:2px 4px;margin-left:6px;vertical-align:2px;letter-spacing:.5px}
 .er{font-weight:700} .er.e1{color:var(--bear-red)} .er.e2{color:var(--warn-amber)} .er.e3{color:var(--text-muted)}
 .st-1{color:var(--text-muted)} .st-2{color:var(--bull-bright)} .st-2C{color:var(--purple)} .st-3{color:var(--blue)} .st-4{color:var(--bear-red)}
@@ -303,6 +305,7 @@ body.compact .tline{margin-top:3px}
 .chip.pick b{color:var(--accent-text)}
 .brdname{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .brdname input{flex:1;min-width:180px;max-width:320px}
+.osw{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .anyall{display:inline-flex;border:1px solid var(--border-subtle);border-radius:999px;overflow:hidden}
 .anyall button{border:0;border-radius:0;background:var(--bg-elevated);color:var(--text-secondary);padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer}
 .anyall button.on{background:var(--accent-primary);color:var(--bg-canvas)}
@@ -1400,7 +1403,7 @@ function syncBoardTraders(){
   for(let i = TRADERS.length - 1; i >= 0; i--) if(TRADERS[i].board) TRADERS.splice(i, 1);
   state.boards.forEach(b => TRADERS.push({id:"b:" + b.id, board:b.id, name:b.name, color:"var(--accent-primary)",
     codes:["BRD:" + b.id],
-    get blurb(){ return b.keys.length ? `Stocks with ${b.all ? "all" : "any"} of: ${b.keys.map(keyName).join(", ")}. Each stock still shows all its badges. Saved on this device and browser.` : "An empty board. Click ✎ Edit board to pick its badges."; }}));
+    get blurb(){ return b.keys.length ? `Stocks with ${b.all ? "all" : "any"} of: ${b.keys.map(keyName).join(", ")}. ${b.only ? "Cards show only these badges (the faded +N opens the rest)" : "Each stock still shows all its badges"}. Saved on this device and browser.` : "An empty board. Click ✎ Edit board to pick its badges."; }}));
 }
 const SHORT_CODES = ["PSHORT","KWARN","W4B","KSHORT","SBS"];
 const SHORT_SETUPS = ["PSHORT","W4B","KSHORT","SBS"];   /* tables that sort weakest first */
@@ -1412,7 +1415,7 @@ const state = { data:null, status:null, view:"scans", trader:"all", scan:null, s
   f:{}, tsort:null, open:new Set(), order:[], my:[], myOpen:false, boards:[], brdOpen:false, sideShut:[] };
 const F_DEFAULT = {rs:0, vol:0, stage:"", er:false, cat:"all",
   pmin:"", pmax:"", mcmin:0, mcmax:0, sector:"", industry:"", theme:"", grp:0,
-  ma20:"", ma50:"", adr:0, hi:0, rvol:0, m1:"", rsup:false, newOnly:false, multi:0, si:0, badges:[], ball:true};
+  ma20:"", ma50:"", adr:0, hi:0, rvol:0, m1:"", rsup:false, newOnly:false, multi:0, si:0, badges:[], ball:true, bonly:false};
 state.f = {...F_DEFAULT};
 /* which filters live in the "More filters" panel (for the count on its button) */
 const MORE_KEYS = ["pmin","pmax","mcmin","mcmax","sector","industry","theme","grp","ma20","ma50","adr","hi","rvol","m1","rsup","newOnly","multi","si"];
@@ -1497,11 +1500,28 @@ async function load(date){
 }
 
 /* ---------- Shared row rendering ---------- */
+/* "Other badges: Hide" (Pick badges, or a custom board): a card shows only the picked badges, down to the phase.
+   Every badge is still calculated; the rest sit behind a faded "+N" hint that opens the full list. The table
+   header keeps its own badges, and the KF rank chip stays on Kell Focus 12 rows. */
+function visKeys(skip){
+  if(!skip) return null;   /* Watchlist tab rows: not part of the scan filters */
+  const b = skip.startsWith("BRD:") ? boardOf(skip) : skip === "TBL" ? curBoard() : null;   /* TBL = table view */
+  const boardHides = !!(b && b.only && b.keys.length), barHides = !!(state.f.bonly && state.f.badges.length);
+  if(!boardHides && !barHides) return null;
+  return [...(b ? b.keys : []), ...state.f.badges];
+}
 function badgeList(s, skip){
-  const codes = BADGE_ORDER.filter(k => s.badges[k]);   /* each table shows its own badge too, listed first */
+  let codes = BADGE_ORDER.filter(k => s.badges[k]);   /* each table shows its own badge too, listed first */
+  const keys = visKeys(skip);
+  let hid = [];
+  if(keys){
+    const show = k => (k === "KFOCUS" && skip === "KFOCUS") || keys.some(key => key.split(":")[0] === k && keyMatch(s, key));
+    hid = codes.filter(k => !show(k)); codes = codes.filter(show);
+  }
   const rank = k => (k === skip ? 0 : 2) + (s.badges[k].state === "breakout" ? 0 : 1);
   codes.sort((a, b) => rank(a) - rank(b) || BADGE_ORDER.indexOf(a) - BADGE_ORDER.indexOf(b));
-  return codes.map(k => badgeChip(k, s.badges[k], s.ticker)).join("");
+  const hint = hid.length ? `<span class="bd hint" data-more="${esc(s.ticker)}" data-n="${hid.length}" title="${esc(`${hid.length} more badge${hid.length>1?"s":""} hidden: ${hid.map(k => badgeLabel(k, s.badges[k]).replace(/&amp;/g, "&")).join(", ")}. Click to see all`)}">+${hid.length}</span>` : "";
+  return codes.map(k => badgeChip(k, s.badges[k], s.ticker)).join("") + hint;
 }
 
 /* Table header badges: the real badges (down to the phase) that put a stock in this table. No made-up labels:
@@ -1704,15 +1724,16 @@ function detailHTML(s){
 function fitBadges(root){
   (root || document).querySelectorAll(".brow").forEach(row => {
     row.querySelector(".more")?.remove();
-    const items = [...row.querySelectorAll(".bd")];
-    items.forEach(b => b.style.display = "");
+    const items = [...row.querySelectorAll(".bd:not(.hint)")], hint = row.querySelector(".hint"), hintN = hint ? +hint.dataset.n : 0;
+    items.forEach(b => b.style.display = ""); if(hint) hint.style.display = "";
     if(!row.clientWidth || row.scrollWidth <= row.clientWidth + 1) return;
+    if(hint) hint.style.display = "none";   /* picked badges first; the hidden count joins the overflow "+N" */
     const more = document.createElement("span");
-    more.className = "bd more"; more.dataset.more = row.dataset.t; more.textContent = "+" + items.length;
+    more.className = "bd more"; more.dataset.more = row.dataset.t; more.textContent = "+" + (items.length + hintN);
     row.appendChild(more);
     let hidden = 0;
-    for(let i = items.length - 1; i > 0 && row.scrollWidth > row.clientWidth + 1; i--){ items[i].style.display = "none"; hidden++; more.textContent = "+" + hidden; }
-    if(!hidden) more.remove();
+    for(let i = items.length - 1; i > 0 && row.scrollWidth > row.clientWidth + 1; i--){ items[i].style.display = "none"; hidden++; more.textContent = "+" + (hidden + hintN); }
+    if(!hidden && !hintN) more.remove();
   });
 }
 let fitTimer; addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => fitBadges(), 150); });
@@ -2168,6 +2189,7 @@ function pickItem(code, on, attr){
 function renderBadgePanel(){
   const on = state.f.badges, all = state.f.ball !== false;
   $("#bpanel").innerHTML = `<div class="brdname">${anyAll(all, "data-banyall")}<span class="sub">Show only stocks with ${all ? "<b>every</b>" : "<b>any</b>"} badge you pick, in whatever tables are shown. Works together with the buttons above.</span></div>` +
+    `<div class="brdname">${otherSw(!!state.f.bonly, "data-bonly")}<span class="sub">${state.f.bonly ? "Cards show only your picks. Click the faded <b>+N</b> on a card to see the rest." : "Cards show every badge a stock has."}</span></div>` +
     badgeChecklist(on, "data-bk") +
     `<div class="fend"><button class="iconbtn" data-bclear>Clear picks</button><button class="iconbtn" data-bsave ${on.length ? "" : "disabled"} title="Keep these picks as a named board under Custom">Save as board</button><button class="iconbtn" data-bdone>Done</button><span class="sub">${on.length ? `${on.length} picked` : "Nothing picked: all stocks show"}</span></div>`;
 }
@@ -2191,11 +2213,12 @@ function badgeChecklist(onKeys, attr){
     return keys.length ? `<div class="fsec">${esc(f.name)}</div><div class="pk">${keys.map(item).join("")}</div>` : ""; }).join("");
 }
 const keyOk = k => { const code = k.split(":")[0]; return pickCodes().includes(code); };
+const otherSw = (only, attr) => `<span class="osw"><span class="sub">Other badges on cards</span><span class="anyall" role="group" aria-label="Other badges on cards"><button ${attr}="show" class="${only?"":"on"}" title="Cards show every badge a stock has">Show</button><button ${attr}="hide" class="${only?"on":""}" title="Cards show only the badges you picked. The rest are still calculated and sit behind a faded +N">Hide</button></span></span>`;
 const anyAll = (all, attr) => `<span class="anyall" role="group" aria-label="Match"><button ${attr}="any" class="${all?"":"on"}" title="Stocks with at least one picked badge">Any</button><button ${attr}="all" class="${all?"on":""}" title="Only stocks with every picked badge">All</button></span>`;
 function renderBoardPanel(b){
   const on = new Set(b.keys);
   $("#brdpanel").innerHTML = `<div class="brdname"><input id="brdName" value="${esc(b.name)}" maxlength="40" aria-label="Board name" placeholder="Board name">
-      ${anyAll(b.all, "data-anyall")}</div>
+      ${anyAll(b.all, "data-anyall")}${otherSw(!!b.only, "data-bdonly")}</div>
     <div class="pnote">Pick the badges for <b id="brdNote">${esc(b.name)}</b>. <b>Any</b> = stocks with at least one of them; <b>All</b> = only stocks with every one. Saved on this device and browser.</div>` +
     badgeChecklist(b.keys, "data-bdk") +
     `<div class="fend"><button class="iconbtn" data-bdclear>Clear picks</button><button class="iconbtn" data-bddel>Delete board</button><button class="iconbtn" data-bddone>Done</button><span class="sub">${on.size} picked · ${boardRows(b).length} stocks</span></div>`;
@@ -2270,7 +2293,7 @@ const TCOLS = [
   {k:"dtc",   h:"DTC",    v:s=>s.shortRatio!=null?fmt(s.shortRatio,1):"–", sort:s=>-(s.shortRatio??-1), short:true, info:"X:SI"},
   {k:"e10",   h:"Ext 10", v:s=>s.ext10!=null?`${fmt(s.ext10,1)}%`:"–", sort:s=>-(s.ext10??-999), short:true, info:"X:COLS"},
   {k:"e50",   h:"Ext 50", v:s=>s.ext50!=null?`${fmt(s.ext50,1)}%`:"–", sort:s=>-(s.ext50??-999), short:true, info:"X:COLS"},
-  {k:"bd",    h:"Badges", l:true, v:s=>`<div class="bds">${badgeList(s, state.scan)}</div>`, nosort:true},
+  {k:"bd",    h:"Badges", l:true, v:s=>`<div class="bds">${badgeList(s, state.scan || "TBL")}</div>`, nosort:true},
   {k:"sc",    h:"Score",  v:s=>scoreHTML(s, state.scan), sort:s=>-s.score, info:"X:SCORE"},
 ];
 function tableRows(cols){
@@ -2513,7 +2536,7 @@ document.addEventListener("click", e => {
     const s = bd.dataset.t ? findStock(bd.dataset.t) : null;
     openDrawer(infoKey(bd.dataset.code, s ? s.badges[bd.dataset.code] : null), bd.dataset.t || null); return;
   }
-  const more = e.target.closest(".bd.more"); if(more){ e.stopPropagation(); openMorePop(more.dataset.more, more); return; }
+  const more = e.target.closest(".bd.more, .bd.hint"); if(more){ e.stopPropagation(); openMorePop(more.dataset.more, more); return; }
   const inf = e.target.closest("[data-info]");
   if(inf){ e.stopPropagation(); openDrawer(inf.dataset.info, inf.dataset.t || null); return; }
   if(!e.target.closest("#pop")) closePop();
@@ -2547,13 +2570,14 @@ $("#tablewrap").onclick = e => {
 };
 $("#bpanel").onclick = e => {
   const aa = e.target.closest("[data-banyall]"); if(aa){ state.f.ball = aa.dataset.banyall === "all"; saveFilters(); renderScans(); fitBadges(); return; }
+  const oo = e.target.closest("[data-bonly]"); if(oo){ state.f.bonly = oo.dataset.bonly === "hide"; saveFilters(); renderScans(); fitBadges(); return; }
   if(e.target.closest("[data-bsave]") && state.f.badges.length){
     const id = Date.now().toString(36), name = state.f.badges.slice(0, 3).map(keyName).join(" + ").slice(0, 40).trim();
-    state.boards.push({id, name, keys:[...state.f.badges], all: state.f.ball !== false});
-    state.f.badges = []; saveFilters(); saveBoards(); syncBoardTraders(); $("#bpanel").hidden = true;
+    state.boards.push({id, name, keys:[...state.f.badges], all: state.f.ball !== false, only: !!state.f.bonly});
+    state.f.badges = []; state.f.bonly = false; saveFilters(); saveBoards(); syncBoardTraders(); $("#bpanel").hidden = true;
     state.brdOpen = true; pickTrader("b:" + id); toast("Saved as a board under Custom. Rename it in the box above."); return; }
   if(e.target.closest("[data-bdone]")){ $("#bpanel").hidden = true; renderScans(); fitBadges(); return; }
-  if(e.target.closest("[data-bclear]")){ state.f.badges = []; saveFilters(); renderScans(); fitBadges(); }
+  if(e.target.closest("[data-bclear]")){ state.f.badges = []; state.f.bonly = false; saveFilters(); renderScans(); fitBadges(); }
 };
 $("#bpanel").onchange = e => { const k = e.target.dataset.bk; if(!k) return;
   state.f.badges = e.target.checked ? [...state.f.badges.filter(x => x !== k), k] : state.f.badges.filter(x => x !== k);
@@ -2564,13 +2588,14 @@ $("#side").addEventListener("click", e => {
   if(!e.target.closest("[data-newboard]")) return;
   const id = Date.now().toString(36); let n = state.boards.length + 1;
   while(state.boards.some(b => b.name === "Board " + n)) n++;
-  state.boards.push({id, name:"Board " + n, keys:[], all:true});
+  state.boards.push({id, name:"Board " + n, keys:[], all:true, only:false});
   saveBoards(); syncBoardTraders(); state.brdOpen = true; pickTrader("b:" + id);
   setTimeout(() => { const x = $("#brdName"); if(x){ x.focus(); x.select(); } }, 60);
 });
 $("#brdpanel").onclick = e => {
   const b = curBoard(); if(!b) return;
   const aa = e.target.closest("[data-anyall]"); if(aa){ b.all = aa.dataset.anyall === "all"; boardChanged(); return; }
+  const oo = e.target.closest("[data-bdonly]"); if(oo){ b.only = oo.dataset.bdonly === "hide"; boardChanged(); return; }
   if(e.target.closest("[data-bdclear]")){ b.keys = []; boardChanged(); return; }
   if(e.target.closest("[data-bddone]")){ state.brdOpen = false; renderScans(); fitBadges(); return; }
   if(e.target.closest("[data-bddel]")){
@@ -2594,7 +2619,7 @@ $("#mypanel").onchange = e => { const k = e.target.dataset.my; if(!k) return;
   saveMy(); renderScans(); fitBadges(); };
 $("#cats").onclick = e => {
   if(e.target.closest("[data-bpick]")){ $("#bpanel").hidden = !$("#bpanel").hidden; renderScans(); fitBadges(); return; }
-  if(e.target.closest("[data-bclear]")){ state.f.badges = []; saveFilters(); renderScans(); fitBadges(); return; }
+  if(e.target.closest("[data-bclear]")){ state.f.badges = []; state.f.bonly = false; saveFilters(); renderScans(); fitBadges(); return; }
   const c = e.target.closest("[data-cat]"); if(!c) return; state.f.cat = c.dataset.cat; saveFilters(); document.body.classList.toggle("shortctx", isShortCtx()); renderScans(); fitBadges(); };
 $("#viewSeg").onclick = e => { const b = e.target.closest("[data-mode]"); if(b) setMode(b.dataset.mode); };
 const onFilter = () => { state.f.rs = +$("#fRs").value; state.f.vol = +$("#fVol").value; state.f.stage = $("#fStage").value; state.f.er = $("#fEr").checked;
@@ -2724,7 +2749,7 @@ syncFilterInputs();
 try{ const m = JSON.parse(store.get("myscans") || "[]"); if(Array.isArray(m)) state.my = m.filter(x => typeof x === "string"); }catch{}
 try{ const bs = JSON.parse(store.get("boards") || "[]");
   if(Array.isArray(bs)) state.boards = bs.filter(b => b && typeof b.id === "string" && Array.isArray(b.keys))
-    .map(b => ({id:b.id, name:String(b.name || "Board").slice(0, 40), keys:b.keys.filter(k => typeof k === "string"), all:!!b.all})); }catch{}
+    .map(b => ({id:b.id, name:String(b.name || "Board").slice(0, 40), keys:b.keys.filter(k => typeof k === "string"), all:!!b.all, only:!!b.only})); }catch{}
 syncBoardTraders();
 try{ const sh = JSON.parse(store.get("sideshut") || "[]"); if(Array.isArray(sh)) state.sideShut = sh.filter(x => ["lists","traders","custom"].includes(x)); }catch{}
 state.trader = TRADERS.some(t => t.id === store.get("trader")) ? store.get("trader") : "all";
