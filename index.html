@@ -2252,7 +2252,7 @@ function renderScans(){
   if($("#arrange").classList.contains("on")) renderArrange();
   if(bd && !bd.keys.length){
     $("#tablewrap").innerHTML = ""; $("#cols").innerHTML = "";
-    $(state.mode === "table" ? "#tablewrap" : "#cols").innerHTML = `<div class="myempty">This board has no badges yet. Click <b>✎ Edit board</b> above and pick the badges you want, like Wedge Pop.</div>`;
+    $(state.mode === "table" ? "#tablewrap" : "#cols").innerHTML = `<div class="myempty">This board has no badges yet. Click <b>✎ Edit board</b> above to name it and pick the badges you want, like Wedge Pop.</div>`;
   }
   else if(t.mine && !cols.length){
     $("#tablewrap").innerHTML = ""; $("#cols").innerHTML = "";
@@ -2336,8 +2336,6 @@ function syncFilterInputs(){
 }
 function pickTrader(id, scan){
   state.trader = id; state.scan = scan || null; state.tsort = null;
-  if(id === "my" && !state.my.length) state.myOpen = true;   /* empty list: open the editor */
-  const nb = TRADERS.find(x => x.id === id); if(nb && nb.board){ const b = state.boards.find(x => x.id === nb.board); if(b && !b.keys.length) state.brdOpen = true; }
   store.set("trader", id); renderScans(); closePop(); requestAnimationFrame(() => fitBadges());
   window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -2589,8 +2587,7 @@ $("#side").addEventListener("click", e => {
   const id = Date.now().toString(36); let n = state.boards.length + 1;
   while(state.boards.some(b => b.name === "Board " + n)) n++;
   state.boards.push({id, name:"Board " + n, keys:[], all:true, only:false});
-  saveBoards(); syncBoardTraders(); state.brdOpen = true; pickTrader("b:" + id);
-  setTimeout(() => { const x = $("#brdName"); if(x){ x.focus(); x.select(); } }, 60);
+  saveBoards(); syncBoardTraders(); state.brdOpen = false; pickTrader("b:" + id);   /* opens on the empty-board note, editor closed */
 });
 $("#brdpanel").onclick = e => {
   const b = curBoard(); if(!b) return;
