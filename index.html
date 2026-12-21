@@ -466,6 +466,32 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
 .blist .ent{scroll-margin-top:205px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--text-primary);color:var(--bg-canvas);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:80}
 .toast.show{opacity:1}
+/* Export panel and Select mode (2026-12-20) */
+#xpanel.fpanel:not([hidden]){display:flex;flex-direction:column;gap:9px}
+.xrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.xrow>.xl{min-width:96px;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted);font-weight:700}
+.xrow .sub{font-size:11.5px}
+.xseg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border-subtle);border-radius:7px;overflow:hidden}
+.xseg button{background:var(--bg-elevated);border:0;color:var(--text-secondary);padding:5px 10px;font-size:12.5px;cursor:pointer}
+.xseg button+button{border-left:1px solid var(--border-subtle)}
+.xseg button.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.xseg button:disabled{opacity:.45;cursor:default}
+.xsum{font-size:12.5px;color:var(--text-secondary)} .xsum b{color:var(--accent-text)}
+.pk1{display:none;align-items:center;justify-content:center;width:16px;height:16px;border:1.5px solid var(--border-strong);border-radius:4px;margin-right:7px;vertical-align:-3px;font:800 11px/1 system-ui,sans-serif;color:transparent;flex:none}
+body.selon #cols .pk1,body.selon #tablewrap .pk1{display:inline-flex}
+.picked .pk1{background:var(--accent-primary);border-color:var(--accent-primary);color:var(--bg-canvas)}
+body.selon #cols .row.picked{border-color:var(--accent-line)}
+body.selon #tablewrap tr.r.picked td{background:var(--accent-soft)}
+.seltray{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;background:var(--bg-surface);border:1px solid var(--accent-line);border-radius:10px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:calc(100vw - 20px);font-size:13px}
+.seltray[hidden]{display:none}
+.seltray .n b{color:var(--accent-text)} .seltray .iconbtn{padding:5px 9px}
+.seltray .iconbtn:disabled{opacity:.45;cursor:default}
+body.selon .toast{bottom:150px}
+@media(max-width:899px){
+  .seltray{bottom:calc(64px + env(safe-area-inset-bottom));left:8px;right:8px;transform:none;max-width:none;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;gap:5px;padding:7px 8px}
+  .seltray .n{white-space:nowrap;margin-right:2px} .seltray .iconbtn{padding:5px 8px;flex:none}
+  .xrow>.xl{flex-basis:100%;min-width:0}
+}
 
 @media(max-width:899px){
   .scanlayout{grid-template-columns:1fr;padding:0}
@@ -583,6 +609,7 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
 
   <!-- SCANS -->
   <section class="view" id="v-scans">
+    <div class="seltray" id="seltray" hidden></div>
     <div class="scanlayout">
       <aside class="side" id="side"></aside>
       <div class="scanmain">
@@ -611,6 +638,8 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
             <button class="iconbtn" id="moreBtn" title="Price, market cap, sector, moving averages and more">More filters</button>
             <button class="iconbtn" id="arrBtn" title="Change the order of the scan columns">Arrange</button>
             <button class="iconbtn" id="tvAll" title="Save every scan shown here as one TradingView watchlist, one section per scan">TradingView list</button>
+            <button class="iconbtn" id="xBtn" title="More ways to export: top 5 or 10 per board, new stocks only, your picked stocks, plain list or CSV">Export ▾</button>
+            <button class="iconbtn" id="selBtn" title="Pick individual stocks from any board to export">Select</button>
             <span class="fcount" id="fCount"></span>
             <span class="grow"></span>
             <button class="iconbtn navbtn" id="prev" title="Previous scan">◀</button>
@@ -620,6 +649,7 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
           <div class="fpanel" id="mypanel" hidden></div>
           <div class="fpanel" id="brdpanel" hidden></div>
           <div class="fpanel" id="fpanel" hidden></div>
+          <div class="fpanel" id="xpanel" hidden></div>
           <div class="chips" id="cats"></div>
           <div class="fpanel" id="bpanel" hidden></div>
         </div>
@@ -750,6 +780,8 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
           <h4>Saving and sharing lists</h4>
           <dl>
             <dt>TV</dt><dd>Saves the table as a TradingView watchlist file. In TradingView open the watchlist menu, choose <b>Import list</b> and pick the file. <b>TradingView list</b> in the toolbar saves every table shown, one section per scan.</dd>
+            <dt>▾ and Export ▾</dt><dd>More ways to export. <b>▾</b> on a board starts with that board; <b>Export ▾</b> in the toolbar starts with every board shown. Choose <b>Top 5, 10 or 20</b> of each board (in its current sort, after your filters), <b>only stocks new</b> since the last scan, or put stocks that are on <b>2+ boards</b> in their own section at the top. Save as a TradingView file, copy for X, copy a plain TICK,TICK list (Webull, thinkorswim, Finviz) or save a <b>CSV</b> file with price, RS, ADR, pivot, score, badges and earnings.</dd>
+            <dt>Select</dt><dd>Turns on check boxes. Click stocks on any board, or across boards, to pick them; a bar at the bottom saves them as TV, X, a plain list or CSV. In the TradingView file they're grouped by the board you picked them from. Picks stay until you clear them, even after you leave. <b>Done</b> or Esc turns check boxes off.</dd>
             <dt>X</dt><dd>Copies the tickers as $cashtags, ready to paste into a post.</dd>
             <dt>IMG / Save image</dt><dd>Saves a picture of the table, the Watchlist, Groups or Market page.</dd>
           </dl>
@@ -1415,7 +1447,8 @@ TRADERS.filter(t => !t.board).forEach(t => Object.defineProperty(t, "color", {ge
 const SECTOR_COLORS = new Proxy([], {get: (_, k) => k === "length" ? pal().sectors.length : pal().sectors[k]});
 const touch = window.matchMedia("(hover:none)").matches;
 const state = { data:null, status:null, view:"scans", trader:"all", scan:null, sort:"score", q:"", layout:"grid", mode:"board",
-  f:{}, tsort:null, open:new Set(), order:[], my:[], myOpen:false, boards:[], brdOpen:false, sideShut:[] };
+  f:{}, tsort:null, open:new Set(), order:[], my:[], myOpen:false, boards:[], brdOpen:false, sideShut:[],
+  xOpen:false, xo:{from:"shown", board:null, n:0, only:"all", multi:false}, selOn:false, picks:[] };
 const F_DEFAULT = {rs:0, vol:0, stage:"", er:0, cat:"all",
   pmin:"", pmax:"", mcmin:0, mcmax:0, sector:"", industry:"", theme:"", grp:0,
   ma20:"", ma50:"", ma200:"", adr:0, hi:0, rvol:0, m1:"", rsup:false, newOnly:false, multi:0, si:0,
@@ -1698,11 +1731,11 @@ function rowHTML(s, skip){
   ].filter(Boolean).join('<span class="sep">·</span>');
   const tk = settings.tick === "details" ? `<b>${esc(s.ticker)}</b>`
     : `<a href="${chartUrl(s.ticker)}" target="_blank" rel="noopener" title="Open chart"><b>${esc(s.ticker)}</b></a>`;
-  return `<div class="row ${up?"":"down"}">
+  return `<div class="row ${up?"":"down"} ${isPicked(s.ticker)?"picked":""}" data-pt="${esc(s.ticker)}">
     <div class="head">
       <div class="rmain">
         <div class="brow" data-t="${esc(s.ticker)}">${badgeList(s, skip)}</div>
-        <div class="tline">${tk}${etf}${isNew && state.data.prevDate ? `<span class="newtag" title="New since ${esc(state.data.prevDate)}" data-info="X:NEW">NEW</span>` : ""}${optKey(s) === "unk" && optPicks().includes("unk") ? `<span class="opttag" title="Not known yet whether this stock has listed options">opt?</span>` : ""}</div>
+        <div class="tline">${state.selOn ? `<span class="pk1 noexp">✓</span>` : ""}${tk}${etf}${isNew && state.data.prevDate ? `<span class="newtag" title="New since ${esc(state.data.prevDate)}" data-info="X:NEW">NEW</span>` : ""}${optKey(s) === "unk" && optPicks().includes("unk") ? `<span class="opttag" title="Not known yet whether this stock has listed options">opt?</span>` : ""}</div>
         <div class="meta">${meta}</div>
       </div>
       <div class="scorebox">${scoreHTML(s, skip)}${st ? `<span class="stg" data-info="X:STAGE" style="cursor:pointer">Stg <b class="${stCls(st)}">${st}</b></span>` : ""}</div>
@@ -2300,7 +2333,7 @@ function renderScans(){
       const rows = colRows(c);
       return `<section class="col" id="col-${esc(c.code)}" data-c="${esc(c.code)}" style="--cc:${SCAN_COLORS[c.code] || pal().line}">
         <div class="colhead" draggable="${cols.length > 1 && !touch}" title="${cols.length > 1 && !touch ? "Drag to move this column" : ""}"><span class="grip noexp" ${cols.length > 1 ? "" : "hidden"}>⋮⋮</span><span class="nm" title="${esc(c.name)}">${esc(c.name)}</span><span class="cnt">(${rows.length})</span>
-          <div class="cp noexp"><button data-copy="tv" title="Save as a TradingView watchlist file (also copies it)">TV</button><button data-copy="x" title="Copy tickers for X">X</button><button data-snap title="Save image">IMG</button></div>
+          <div class="cp noexp"><button data-copy="tv" title="Save as a TradingView watchlist file (also copies it)">TV</button><button data-copy="x" title="Copy tickers for X">X</button><button data-snap title="Save image">IMG</button><button data-xm title="More export options for this board: top 5 or 10, new only, plain list, CSV">▾</button></div>
           ${headChip(c.code, c.name)}
         </div>
         <div class="colbody">${rows.length ? rows.map(s => rowHTML(s, c.code)).join("") : `<div class="empty">${c.rows.length ? "Everything here is hidden by your filters." : c.code.startsWith("BRD:") ? "No stocks have these badges on this date." : "Nothing passed this scan."}</div>`}
@@ -2308,6 +2341,7 @@ function renderScans(){
       </section>`;
     }).join("") || `<div class="empty">No scans in this category for ${esc(t.name)}.</div>`;
   }
+  if(state.xOpen) renderXPanel();
   renderRegime();
 }
 /* ---------- Table view ---------- */
@@ -2349,8 +2383,8 @@ function renderTable(cols){
   $("#tablewrap").innerHTML = rows.length ? `<table class="stk"><thead><tr>${tc.map(c => `<th class="${c.l?"l":""} ${c.k==="tk"?"tk":""} ${ts&&ts.k===c.k?"on":""}" data-tk="${c.nosort?"":c.k}" title="${c.nosort?"":"Sort"}">${c.h}${ts&&ts.k===c.k?(ts.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(s => {
       const open = state.open.has(s.ticker);
-      const tk = `<b>${esc(s.ticker)}</b><small>${s.sectorEtf?esc(s.sectorEtf.sym):""}</small>${s.isNew && state.data.prevDate ? `<span class="newtag">NEW</span>` : ""}`;
-      return `<tr class="r" data-t="${esc(s.ticker)}">${tc.map(c => `<td class="${c.l?"l":""} ${c.k==="tk"?"tk":""}">${c.k==="tk"?tk:c.v(s)}</td>`).join("")}</tr>` +
+      const tk = `${state.selOn ? `<span class="pk1">✓</span>` : ""}<b>${esc(s.ticker)}</b><small>${s.sectorEtf?esc(s.sectorEtf.sym):""}</small>${s.isNew && state.data.prevDate ? `<span class="newtag">NEW</span>` : ""}`;
+      return `<tr class="r ${isPicked(s.ticker)?"picked":""}" data-t="${esc(s.ticker)}" data-pt="${esc(s.ticker)}">${tc.map(c => `<td class="${c.l?"l":""} ${c.k==="tk"?"tk":""}">${c.k==="tk"?tk:c.v(s)}</td>`).join("")}</tr>` +
         (open ? `<tr class="dr"><td colspan="${tc.length}">${detailHTML(s)}</td></tr>` : "");
     }).join("")}</tbody></table>`
     : `<div class="empty">No stocks match these filters.</div>`;
@@ -2510,9 +2544,9 @@ function tvListText(sections){
   });
   return parts.join(",");
 }
-function downloadText(text, name){
+function downloadText(text, name, type = "text/plain"){
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], {type:"text/plain"}));
+  a.href = URL.createObjectURL(new Blob([text], {type}));
   a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
@@ -2529,6 +2563,112 @@ async function copyTickers(rows, kind, title){
   const text = rows.map(s => "$" + tvSymbol(s.ticker)).join(" ");
   try{ await navigator.clipboard.writeText(text); toast(`Copied ${rows.length} tickers`); }catch{ prompt("Copy:", text); }
 }
+/* ---------- More export options + Select mode (2026-12-20) ----------
+   Picks are kept in light browser storage (mt-picks) as {t ticker, exch, b board picked from}; not IndexedDB. */
+const XN = [[0,"All"],[5,"Top 5"],[10,"Top 10"],[20,"Top 20"]];
+const savePicks = () => store.set("picks", JSON.stringify(state.picks));
+const saveXo = () => { const {n, only, multi} = state.xo; store.set("export", JSON.stringify({from: state.xo.from === "board" ? "shown" : state.xo.from, n, only, multi})); };
+const isPicked = t => state.picks.some(p => p.t === t);
+/* new since the previous scan: per scan where the data says so, else new to every scan */
+const isNewIn = (s, code) => code && code !== "WL" && !code.startsWith("BRD:") ? (s.newIn || []).includes(code) : !!s.isNew;
+const xFlat = secs => { const seen = new Set(); return secs.flatMap(x => x.rows).filter(s => !seen.has(s.ticker) && seen.add(s.ticker)); };
+function xSections(o = state.xo, noMulti = false){
+  if(o.from === "picked"){
+    const by = new Map();
+    state.picks.forEach(p => { const s = findStock(p.t) || {ticker:p.t, exch:p.exch, badges:{}}; if(!by.has(p.b)) by.set(p.b, []); by.get(p.b).push(s); });
+    return [...by].map(([name, rows]) => ({name, rows}));
+  }
+  const cols = columns().filter(c => o.from !== "board" || c.code === o.board);
+  let secs = cols.map(c => { let rows = colRows(c);
+    if(o.only === "new" && state.data.prevDate) rows = rows.filter(s => isNewIn(s, c.code));
+    if(o.n) rows = rows.slice(0, o.n);
+    return {name:c.name, code:c.code, rows}; });
+  if(o.multi && !noMulti && secs.length > 1){
+    const cnt = new Map(); secs.forEach(x => new Set(x.rows.map(s => s.ticker)).forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1)));
+    const multi = [], seen = new Set();
+    secs.forEach(x => x.rows.forEach(s => { if(cnt.get(s.ticker) > 1 && !seen.has(s.ticker)){ seen.add(s.ticker); multi.push(s); } }));
+    multi.sort((a,b) => cnt.get(b.ticker) - cnt.get(a.ticker));            // most boards first, ties keep board order
+    if(multi.length) secs = [{name:"On 2+ boards", rows:multi}, ...secs.map(x => ({...x, rows:x.rows.filter(s => cnt.get(s.ticker) < 2)}))];
+  }
+  return secs.filter(x => x.rows.length);
+}
+function xTitle(o = state.xo){
+  const t = TRADERS.find(x => x.id === state.trader) || TRADERS[0], pk = o.from === "picked";
+  const base = pk ? "Picked" : o.from === "board" ? scanMeta(o.board).name : state.scan ? scanMeta(state.scan).name : t.name;
+  return [!pk && o.n ? "Top " + o.n : "", !pk && o.only === "new" && state.data.prevDate ? "New" : "", base].filter(Boolean).join(" ");
+}
+function csvText(secs){
+  const r2 = v => typeof v === "number" ? Math.round(v * 100) / 100 : v;
+  const q = v => { v = v == null ? "" : String(r2(v)); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const by = new Map(); secs.forEach(x => x.rows.forEach(s => { if(!by.has(s.ticker)) by.set(s.ticker, {s, b:[]}); by.get(s.ticker).b.push(x.name); }));
+  const head = ["Ticker","Exchange","Boards","Name","Price","Change %","ADR %","RS","Stage","Pivot","To pivot (ADR)","From 52W high %","Rel volume","Setup score","Badges","Sector","Industry","Earnings in (days)","New"];
+  const rows = [...by.values()].map(({s, b}) => [tvSymbol(s.ticker), s.exch, b.join("; "), s.name, s.close, s.chg, s.adr, s.rs, s.stage && s.stage.stage,
+    s.pivot, s.pivotDistAdr, s.fromHigh, s.rvol, s.score,
+    Object.entries(s.badges || {}).filter(([k]) => !nonBadge.has(k)).map(([k, b]) => badgeLabel(k, b || {}).replace(/&amp;/g, "&")).join(" "),
+    s.sector, s.industry, s.erDays, s.isNew && state.data.prevDate ? "yes" : ""]);
+  return [head, ...rows].map(r => r.map(q).join(",")).join("\r\n");
+}
+async function copyText(text, msg){ try{ await navigator.clipboard.writeText(text); toast(msg); }catch{ prompt("Copy:", text); } }
+async function xDo(kind, from){
+  const o = from ? {...state.xo, from} : state.xo;
+  const secs = xSections(o), flat = xFlat(secs), title = xTitle(o);
+  if(!flat.length){ toast("Nothing to export"); return; }
+  if(kind === "tv") return exportTV(secs, title);
+  if(kind === "x") return copyText(flat.map(s => "$" + tvSymbol(s.ticker)).join(" "), `Copied ${flat.length} tickers for X`);
+  if(kind === "plain") return copyText(flat.map(s => tvSymbol(s.ticker)).join(","), `Copied ${flat.length} tickers`);
+  if(kind === "csv"){ downloadText(csvText(o.multi ? xSections(o, true) : secs), `Swing Scout ${fileSafe(title)} ${state.data.asOf}.csv`, "text/csv");
+    toast(`Saved ${flat.length} stocks as a CSV file`); }
+}
+function renderXPanel(){
+  const o = state.xo, cols = columns(), prev = state.data && state.data.prevDate;
+  if(o.from === "board" && !cols.some(c => c.code === o.board)) o.from = "shown";
+  if(o.from === "picked" && !state.picks.length) o.from = "shown";
+  const pk = o.from === "picked", each = o.from === "shown" && cols.length > 1;
+  const seg = (attr, cur, opts) => `<span class="xseg">${opts.map(([v, l, dis]) => `<button ${attr}="${v}" class="${!dis && String(cur) === String(v) ? "on" : ""}" ${dis ? "disabled" : ""}>${l}</button>`).join("")}</span>`;
+  const secs = xSections(), n = xFlat(secs).length;
+  const froms = [["shown", `Boards shown (${cols.length})`]];
+  if(o.board && cols.length > 1 && cols.some(c => c.code === o.board)) froms.push(["board", esc(scanMeta(o.board).name)]);
+  froms.push(["picked", `Picked (${state.picks.length})`, !state.picks.length]);
+  $("#xpanel").innerHTML =
+    `<div class="xrow"><span class="xl">From</span>${seg("data-xfrom", o.from, froms)}${state.picks.length ? "" : `<span class="sub">Use <b>Select</b> to pick stocks.</span>`}</div>` +
+    `<div class="xrow"><span class="xl">How many</span>${seg("data-xn", o.n, XN.map(([v, l]) => [v, l + (v && each ? " each" : ""), pk]))}<span class="sub">${pk ? "All picked stocks go in." : "The top of each board in its current sort, after your filters."}</span></div>` +
+    `<div class="xrow"><span class="xl">Stocks</span>${seg("data-xonly", o.only, [["all", "All"], ["new", prev ? `Only new since ${esc(prev)}` : "Only new (no earlier scan)", pk || !prev]])}</div>` +
+    `<div class="xrow"><span class="xl">On 2+ boards</span>${seg("data-xmulti", o.multi ? 1 : 0, [[0, "Leave in place"], [1, "Own section at top", pk || o.from === "board" || cols.length < 2]])}<span class="sub">TradingView takes each stock once, so normally it stays under the first board it's on.</span></div>` +
+    `<div class="xrow"><span class="xl">Save as</span><button class="iconbtn" data-xdo="tv" title="TradingView watchlist file, one section per board (also copied)">TradingView file</button><button class="iconbtn" data-xdo="x" title="$cashtags for a post">Copy for X</button><button class="iconbtn" data-xdo="plain" title="TICK,TICK,TICK for Webull, thinkorswim, Finviz and other platforms">Copy plain list</button><button class="iconbtn" data-xdo="csv" title="Spreadsheet file: price, change, ADR, RS, stage, pivot, score, badges, sector, earnings">CSV file</button></div>` +
+    `<div class="xrow"><span class="xsum">${n ? `<b>${n}</b> stock${n !== 1 ? "s" : ""}${secs.length > 1 ? ` in ${secs.length} sections` : ""}: ${esc(xTitle())}` : "Nothing matches these choices."}</span><span class="grow"></span><button class="iconbtn" data-xdone>Done</button></div>`;
+}
+function syncX(){
+  $("#xpanel").hidden = !state.xOpen; $("#xBtn").classList.toggle("on", state.xOpen);
+  $("#xBtn").textContent = state.xOpen ? "Export ▴" : "Export ▾";
+  if(state.xOpen) renderXPanel();
+}
+function openExport(code){
+  if(code){ state.xo.board = code; state.xo.from = columns().length > 1 ? "board" : "shown"; state.xOpen = true; }
+  else { state.xOpen = !state.xOpen; if(state.xo.from === "board") state.xo.from = "shown"; }
+  syncX();
+  if(code) $("#xpanel").scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+function pickStock(t, board){
+  if(!t) return;
+  const i = state.picks.findIndex(p => p.t === t);
+  if(i >= 0) state.picks.splice(i, 1);
+  else { const s = findStock(t); state.picks.push({t, exch: s && s.exch || "", b: board || "Picked"}); }
+  savePicks();
+  $$(`[data-pt="${CSS.escape(t)}"]`).forEach(el => el.classList.toggle("picked", i < 0));
+  renderTray(); if(state.xOpen) renderXPanel();
+}
+function renderTray(){
+  const n = state.picks.length;
+  $("#selBtn").innerHTML = `Select${n ? ` <b class="fbadge">${n}</b>` : ""}`; $("#selBtn").classList.toggle("on", state.selOn);
+  document.body.classList.toggle("selon", state.selOn);
+  $("#seltray").hidden = !state.selOn;
+  if(!state.selOn) return;
+  const dis = n ? "" : "disabled";
+  $("#seltray").innerHTML = `<span class="n">${n ? `<b>${n}</b> picked` : "Click stocks on any board to pick them"}</span>` +
+    `<button class="iconbtn" data-tdo="tv" ${dis} title="TradingView watchlist file, one section per board you picked from">TV</button><button class="iconbtn" data-tdo="x" ${dis} title="Copy as $cashtags">X</button><button class="iconbtn" data-tdo="plain" ${dis} title="Copy TICK,TICK,TICK">Copy</button><button class="iconbtn" data-tdo="csv" ${dis} title="Save a CSV file">CSV</button>` +
+    `<button class="iconbtn" data-tclear ${dis}>Clear</button><button class="iconbtn" data-tdone>Done</button>`;
+}
+function setSel(on){ state.selOn = on; renderTray(); renderScans(); fitBadges(); }
 let h2cPromise;
 function loadH2C(){
   h2cPromise ||= new Promise((res, rej) => {
@@ -2588,12 +2728,19 @@ $("#side").onclick = e => {
 $("#subpills").addEventListener("click", e => { if(e.target.closest("[data-brdedit]")){ state.brdOpen = !state.brdOpen; renderScans(); fitBadges(); } });
 $("#subpills").onclick = e => { if(e.target.closest("[data-myedit]")){ state.myOpen = !state.myOpen; renderScans(); fitBadges(); return; } const sc = e.target.closest("[data-scan]"); if(sc) pickTrader(state.trader, sc.dataset.scan || null); };
 $("#cols").onclick = e => {
+  if(state.selOn){ const hd = e.target.closest(".row .head");
+    if(hd && !e.target.closest(".bd, [data-info]")){ e.preventDefault(); e.stopPropagation();
+      const r = hd.parentElement, cl = r.closest(".col"); pickStock(r.dataset.pt, cl ? scanMeta(cl.dataset.c).name : ""); return; } }
   const col = e.target.closest(".col"); if(!col) return;
+  if(e.target.closest("button[data-xm]")){ openExport(col.dataset.c); return; }
   const c = columns().find(x => x.code === col.dataset.c); if(!c) return; const rows = colRows(c);
   const cp = e.target.closest("button[data-copy]"); if(cp){ copyTickers(rows, cp.dataset.copy, c.name); return; }
   if(e.target.closest("button[data-snap]")) snap(col, c.name.toLowerCase().replace(/[^a-z0-9]+/g,"-"), 500);
 };
 $("#tablewrap").onclick = e => {
+  if(state.selOn){ const tr = e.target.closest("tr.r");
+    if(tr && !e.target.closest(".bd, [data-info]")){ e.preventDefault(); const t = tr.dataset.t, c = columns().find(c => c.rows.some(s => s.ticker === t));
+      pickStock(t, c ? c.name : ""); return; } }
   if(e.target.closest("a")) return;
   const th = e.target.closest("th[data-tk]");
   if(th && th.dataset.tk){ const k = th.dataset.tk; state.tsort = state.tsort && state.tsort.k === k ? {k, dir:-state.tsort.dir} : {k, dir:1}; renderScans(); return; }
@@ -2661,9 +2808,29 @@ $("#search").oninput = e => { state.q = e.target.value.trim().toUpperCase(); ren
 $("#layout").onchange = e => { applyLayout(e.target.value); fitBadges(); };
 $("#tvAll").onclick = () => { const t = TRADERS.find(x => x.id === state.trader) || TRADERS[0];
   exportTV(columns().map(c => ({name: c.name, rows: colRows(c)})), state.scan ? scanMeta(state.scan).name : t.name); };
+$("#xBtn").onclick = () => openExport();
+$("#selBtn").onclick = () => setSel(!state.selOn);
+$("#xpanel").onclick = e => {
+  const b = e.target.closest("button"); if(!b || b.disabled) return;
+  const d = b.dataset, o = state.xo;
+  if(d.xdo){ xDo(d.xdo); return; }
+  if("xdone" in d){ state.xOpen = false; syncX(); return; }
+  if(d.xfrom) o.from = d.xfrom;
+  else if(d.xn != null) o.n = +d.xn;
+  else if(d.xonly) o.only = d.xonly;
+  else if(d.xmulti != null) o.multi = d.xmulti === "1";
+  else return;
+  saveXo(); renderXPanel();
+};
+$("#seltray").onclick = e => {
+  const b = e.target.closest("button"); if(!b || b.disabled) return;
+  if(b.dataset.tdo){ xDo(b.dataset.tdo, "picked"); return; }
+  if("tclear" in b.dataset){ const n = state.picks.length; state.picks = []; savePicks(); renderTray(); renderScans(); fitBadges(); toast(`Cleared ${n} pick${n !== 1 ? "s" : ""}`); return; }
+  if("tdone" in b.dataset) setSel(false);
+};
 $("#prev").onclick = () => stepCols(-1); $("#next").onclick = () => stepCols(1);
 document.addEventListener("keydown", e => {
-  if(e.key === "Escape"){ closeDrawer(); closePop(); }
+  if(e.key === "Escape"){ const busy = panelOpen(); closeDrawer(); closePop(); if(state.selOn && !busy) setSel(false); }
   if(!e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){
     if(e.key === "?"){ e.preventDefault(); panelOpen("help") && panel.hsec !== "badges" ? closeDrawer() : openPanel("help", panel.hsec === "badges" ? "use" : null); return; }
     if(e.key === ","){ e.preventDefault(); panelOpen("settings") ? closeDrawer() : openPanel("settings"); return; }
@@ -2799,6 +2966,14 @@ try{ const bs = JSON.parse(store.get("boards") || "[]");
   if(Array.isArray(bs)) state.boards = bs.filter(b => b && typeof b.id === "string" && Array.isArray(b.keys))
     .map(b => ({id:b.id, name:String(b.name || "Board").slice(0, 40), keys:b.keys.filter(k => typeof k === "string"), all:!!b.all, only:!!b.only})); }catch{}
 syncBoardTraders();
+try{ const pk = JSON.parse(store.get("picks") || "[]"); if(Array.isArray(pk)) state.picks = pk.filter(p => p && typeof p.t === "string")
+  .map(p => ({t:p.t, exch:String(p.exch || ""), b:String(p.b || "Picked").slice(0, 60)})); }catch{}
+try{ const xo = JSON.parse(store.get("export") || "{}");
+  if(["shown","picked"].includes(xo.from)) state.xo.from = xo.from;
+  if(XN.some(([v]) => v === xo.n)) state.xo.n = xo.n;
+  if(xo.only === "new") state.xo.only = "new";
+  state.xo.multi = !!xo.multi; }catch{}
+renderTray();
 try{ const sh = JSON.parse(store.get("sideshut") || "[]"); if(Array.isArray(sh)) state.sideShut = sh.filter(x => ["lists","traders","custom"].includes(x)); }catch{}
 state.trader = TRADERS.some(t => t.id === store.get("trader")) ? store.get("trader") : "all";
 applyLayout(store.get("layout") || (touch || innerWidth < 900 ? "row" : "grid"));
