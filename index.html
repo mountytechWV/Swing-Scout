@@ -476,6 +476,10 @@ kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1
 .xseg button+button{border-left:1px solid var(--border-subtle)}
 .xseg button.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
 .xseg button:disabled{opacity:.45;cursor:default}
+.xseg.xbd{border:0;gap:5px;overflow:visible;flex:1 1 100%}
+.xseg.xbd button,.xseg.xbd button+button{border:1px solid var(--border-subtle);border-radius:999px;padding:4px 10px}
+.xseg.xbd button.on{border-color:var(--accent-line)}
+.xseg.xbd button small{opacity:.7;font-size:11px}
 .xsum{font-size:12.5px;color:var(--text-secondary)} .xsum b{color:var(--accent-text)}
 .pk1{display:none;align-items:center;justify-content:center;width:16px;height:16px;border:1.5px solid var(--border-strong);border-radius:4px;margin-right:7px;vertical-align:-3px;font:800 11px/1 system-ui,sans-serif;color:transparent;flex:none}
 body.selon #cols .pk1,body.selon #tablewrap .pk1{display:inline-flex}
@@ -760,7 +764,7 @@ body.selon .toast{bottom:150px}
             <dt>Board or Table</dt><dd><b>Board</b> shows one card per scan. <b>Table</b> shows one row per stock with extra numbers to sort on. On the board, <b>Columns: grid</b> wraps the cards and <b>side by side</b> scrolls them sideways (use &#9664; &#9654; or the arrow keys).</dd>
             <dt>Category chips</dt><dd><b>All badges, Momentum, Bases &amp; Patterns, RS &amp; Leadership, Short / Risk</b> choose which tables show.</dd>
             <dt>Pick badges</dt><dd>Choose one or more badges to keep only the stocks that have <b>all</b> of them, for example MM plus RSNH.</dd>
-            <dt>Filters</dt><dd>Minimum RS, minimum dollar volume, Weinstein stage and a ticker search. <b>More filters</b> adds price, market cap, ADR, sector, theme, industry, group strength, the 20 EMA, 50-day and 200-day, distance from the high, 1-month change, today's move (gap up 4%+, or not chasing: up less than 1 ADR today), relative volume, how many scans, short interest, float, IPO date, latest-quarter EPS and sales growth, RS rising and new today. <b>Earnings &amp; options</b>: hide stocks reporting within 3, 5 or 10 days (or show only those reporting within 5), and pick any mix of Has options / No options / Unknown. Options come from Yahoo; unknown stocks are retried every night, and every answer is rechecked on the first trading Friday of each month. The Unknown toggle only shows when some stocks on that date haven't been checked.</dd>
+            <dt>Filters</dt><dd>Minimum RS, minimum dollar volume, Weinstein stage and a ticker search. <b>More filters</b> adds price, market cap, ADR, sector, theme, industry, group strength, the 20 EMA, 50-day and 200-day, distance from the high, 1-month change, today's move (gap up 4%+, or not chasing: up less than 1 ADR today), relative volume, <b>card score</b> (≥ 90, 80 or 70 for longs; ≤ 80, 70 or 60 for shorts, whose boards list the weakest scores first; Kell Focus 12 uses its Focus score), how many scans, short interest, float, IPO date, latest-quarter EPS and sales growth, RS rising and new today. <b>Earnings &amp; options</b>: hide stocks reporting within 3, 5 or 10 days (or show only those reporting within 5), and pick any mix of Has options / No options / Unknown. Options come from Yahoo; unknown stocks are retried every night, and every answer is rechecked on the first trading Friday of each month. The Unknown toggle only shows when some stocks on that date haven't been checked.</dd>
             <dt>Arrange</dt><dd>Move the tables into the order you like with the arrows (on a computer you can also drag a table by its header). One order is used everywhere.</dd>
             <dt>Badges and Settings buttons</dt><dd>The <b>Badges</b> button in the header opens the badge guide straight away (the same guide as Help &rarr; Badges). The <b>&#9776; Menu</b> button opens this panel: Settings, Help, Install and About. The link to all MountyTech apps is at the top of About.</dd>
             <dt>Each table</dt><dd>Lists up to 60 stocks. Its badge sits in front of the name; click it for what the scan looks for. At the bottom it lists what dropped off since the previous scan.</dd>
@@ -780,7 +784,7 @@ body.selon .toast{bottom:150px}
           <h4>Saving and sharing lists</h4>
           <dl>
             <dt>TV</dt><dd>Saves the table as a TradingView watchlist file. In TradingView open the watchlist menu, choose <b>Import list</b> and pick the file. <b>TradingView list</b> in the toolbar saves every table shown, one section per scan.</dd>
-            <dt>▾ and Export ▾</dt><dd>More ways to export. <b>▾</b> on a board starts with that board; <b>Export ▾</b> in the toolbar starts with every board shown. Choose <b>Top 5, 10 or 20</b> of each board (in its current sort, after your filters), <b>only stocks new</b> since the last scan, or put stocks that are on <b>2+ boards</b> in their own section at the top. Save as a TradingView file, copy for X, copy a plain TICK,TICK list (Webull, thinkorswim, Finviz) or save a <b>CSV</b> file with price, RS, ADR, pivot, score, badges and earnings.</dd>
+            <dt>▾ and Export ▾</dt><dd>More ways to export. <b>▾</b> on a board starts with that board; <b>Export ▾</b> in the toolbar starts with every board shown. Tick which <b>boards</b> to include when several are on screen, choose <b>Top 5, 10 or 20</b> of each board (in its current sort, after your filters), <b>only stocks new</b> since the last scan, or put stocks that are on <b>2+ boards</b> in their own section at the top. Save as a TradingView file, copy for X, copy a plain TICK,TICK list (Webull, thinkorswim, Finviz) or save a <b>CSV</b> file with price, RS, ADR, pivot, score, badges and earnings.</dd>
             <dt>Select</dt><dd>Turns on check boxes. Click stocks on any board, or across boards, to pick them; a bar at the bottom saves them as TV, X, a plain list or CSV. In the TradingView file they're grouped by the board you picked them from. Picks stay until you clear them, even after you leave. <b>Done</b> or Esc turns check boxes off.</dd>
             <dt>X</dt><dd>Copies the tickers as $cashtags, ready to paste into a post.</dd>
             <dt>IMG / Save image</dt><dd>Saves a picture of the table, the Watchlist, Groups or Market page.</dd>
@@ -1448,15 +1452,15 @@ const SECTOR_COLORS = new Proxy([], {get: (_, k) => k === "length" ? pal().secto
 const touch = window.matchMedia("(hover:none)").matches;
 const state = { data:null, status:null, view:"scans", trader:"all", scan:null, sort:"score", q:"", layout:"grid", mode:"board",
   f:{}, tsort:null, open:new Set(), order:[], my:[], myOpen:false, boards:[], brdOpen:false, sideShut:[],
-  xOpen:false, xo:{from:"shown", board:null, n:0, only:"all", multi:false}, selOn:false, picks:[] };
+  xOpen:false, xo:{from:"shown", board:null, n:0, only:"all", multi:false, off:[]}, selOn:false, picks:[] };
 const F_DEFAULT = {rs:0, vol:0, stage:"", er:0, cat:"all",
   pmin:"", pmax:"", mcmin:0, mcmax:0, sector:"", industry:"", theme:"", grp:0,
   ma20:"", ma50:"", ma200:"", adr:0, hi:0, rvol:0, m1:"", rsup:false, newOnly:false, multi:0, si:0,
-  flt:0, ipo:"", today:"", eg:"", opt:[], badges:[], ball:true, bonly:false};
+  flt:0, ipo:"", today:"", eg:"", opt:[], badges:[], ball:true, bonly:false, sc:""};
 state.f = {...F_DEFAULT};
 /* which filters live in the "More filters" panel (for the count on its button) */
 const MORE_KEYS = ["pmin","pmax","mcmin","mcmax","sector","industry","theme","grp","ma20","ma50","ma200","adr","hi","rvol","m1","rsup","newOnly","multi","si",
-  "flt","ipo","today","eg","er","opt"];
+  "flt","ipo","today","eg","er","opt","sc"];
 
 const fmt = (n,d=2) => { if(n==null) return "–"; const t = Number(n).toFixed(d); return /^-0(\.0+)?$/.test(t) ? t.slice(1) : t; };
 const sign = n => n==null ? "–" : (n>0?"+":"") + fmt(n, Math.abs(n)>=100?0:1) + "%";
@@ -2163,9 +2167,13 @@ function buildGroupMaps(){
 const nonBadge = new Set(["KFOCUS"]);
 const maPass = (mode, ext) => { if(!mode || ext == null) return true;
   return mode === "above" ? ext > 0 : mode === "below" ? ext < 0 : Math.abs(ext) <= 3; };
-function passFilters(s){
+/* Card score filter: "ge90" = 90 or higher (longs), "le60" = 60 or lower (shorts list weakest first) */
+function scorePass(s, code){ const f = state.f.sc; if(!f) return true;
+  const v = cardScore(s, code) ?? 0, n = +f.slice(2); return f.startsWith("ge") ? v >= n : v <= n; }
+function passFilters(s, code){
   const f = state.f, st = (s.stage && s.stage.stage) || "";
   if(f.badges && f.badges.length && !(f.ball === false ? f.badges.some(k => keyMatch(s, k)) : f.badges.every(k => keyMatch(s, k)))) return false;
+  if(!scorePass(s, code)) return false;
   if(f.rs && s.rs < f.rs) return false;
   if(f.vol && (s.dollarVol ?? 0) < f.vol) return false;
   if(f.stage === "2" && st[0] !== "2") return false;
@@ -2208,7 +2216,7 @@ function passFilters(s){
   if(op.length && !op.includes(optKey(s))) return false;
   return true;
 }
-function sortRows(rows){ const key = sorters[state.sort]; return rows.filter(s => (!state.q || s.ticker.includes(state.q)) && passFilters(s)).sort((a,b) => key(a)-key(b)); }
+function sortRows(rows, code){ const key = sorters[state.sort]; return rows.filter(s => (!state.q || s.ticker.includes(state.q)) && passFilters(s, code)).sort((a,b) => key(a)-key(b)); }
 function traderCount(t){ const set = new Set(); traderCodes(t).forEach(c => scanRows(c).forEach(s => set.add(s.ticker))); return set.size; }
 function srcFoot(){
   const st = state.status;
@@ -2244,8 +2252,8 @@ const COL_TIER = {
 const tierSort = (rows, code) => { const f = COL_TIER[code];
   return f && state.sort === "score" ? rows.map((s,i)=>[s,i]).sort((a,b) => f(a[0].badges[code]) - f(b[0].badges[code]) || a[1]-b[1]).map(x=>x[0]) : rows; };
 function colRows(c){
-  if(c.code === "KFOCUS") return sortRows(c.rows).sort((a,b) => a.badges.KFOCUS.rank - b.badges.KFOCUS.rank);
-  const rows = tierSort(sortRows(c.rows), c.code);
+  if(c.code === "KFOCUS") return sortRows(c.rows, c.code).sort((a,b) => a.badges.KFOCUS.rank - b.badges.KFOCUS.rank);
+  const rows = tierSort(sortRows(c.rows, c.code), c.code);
   return SHORT_SETUPS.includes(c.code) && state.sort === "score" ? rows.reverse() : rows;   // shorts: weakest first
 }
 /* Badge picker: every badge with a scan on this date, grouped like the Badge key */
@@ -2566,8 +2574,10 @@ async function copyTickers(rows, kind, title){
 /* ---------- More export options + Select mode (2026-12-20) ----------
    Picks are kept in light browser storage (mt-picks) as {t ticker, exch, b board picked from}; not IndexedDB. */
 const XN = [[0,"All"],[5,"Top 5"],[10,"Top 10"],[20,"Top 20"]];
+/* the score shown on the card: Kell Focus 12 shows its Focus score, every other board the Setup score */
+const cardScore = (s, code) => code === "KFOCUS" && s.badges.KFOCUS ? s.badges.KFOCUS.focus : s.score;
 const savePicks = () => store.set("picks", JSON.stringify(state.picks));
-const saveXo = () => { const {n, only, multi} = state.xo; store.set("export", JSON.stringify({from: state.xo.from === "board" ? "shown" : state.xo.from, n, only, multi})); };
+const saveXo = () => { const {n, only, multi, off} = state.xo; store.set("export", JSON.stringify({from: state.xo.from === "board" ? "shown" : state.xo.from, n, only, multi, off})); };
 const isPicked = t => state.picks.some(p => p.t === t);
 /* new since the previous scan: per scan where the data says so, else new to every scan */
 const isNewIn = (s, code) => code && code !== "WL" && !code.startsWith("BRD:") ? (s.newIn || []).includes(code) : !!s.isNew;
@@ -2578,7 +2588,7 @@ function xSections(o = state.xo, noMulti = false){
     state.picks.forEach(p => { const s = findStock(p.t) || {ticker:p.t, exch:p.exch, badges:{}}; if(!by.has(p.b)) by.set(p.b, []); by.get(p.b).push(s); });
     return [...by].map(([name, rows]) => ({name, rows}));
   }
-  const cols = columns().filter(c => o.from !== "board" || c.code === o.board);
+  const cols = columns().filter(c => o.from === "board" ? c.code === o.board : !(o.off || []).includes(c.code));
   let secs = cols.map(c => { let rows = colRows(c);
     if(o.only === "new" && state.data.prevDate) rows = rows.filter(s => isNewIn(s, c.code));
     if(o.n) rows = rows.slice(0, o.n);
@@ -2624,13 +2634,17 @@ function renderXPanel(){
   if(o.from === "board" && !cols.some(c => c.code === o.board)) o.from = "shown";
   if(o.from === "picked" && !state.picks.length) o.from = "shown";
   const pk = o.from === "picked", each = o.from === "shown" && cols.length > 1;
+  const off = new Set(o.off || []), nOn = cols.filter(c => !off.has(c.code)).length;
   const seg = (attr, cur, opts) => `<span class="xseg">${opts.map(([v, l, dis]) => `<button ${attr}="${v}" class="${!dis && String(cur) === String(v) ? "on" : ""}" ${dis ? "disabled" : ""}>${l}</button>`).join("")}</span>`;
   const secs = xSections(), n = xFlat(secs).length;
   const froms = [["shown", `Boards shown (${cols.length})`]];
   if(o.board && cols.length > 1 && cols.some(c => c.code === o.board)) froms.push(["board", esc(scanMeta(o.board).name)]);
+  froms[0][1] = `Boards shown (${cols.length > 1 && nOn < cols.length ? `${nOn} of ${cols.length}` : cols.length})`;
   froms.push(["picked", `Picked (${state.picks.length})`, !state.picks.length]);
+  const boardRow = o.from === "shown" && cols.length > 1 ? `<div class="xrow"><span class="xl">Boards</span><span class="xseg xbd">${cols.map(c => `<button data-xb="${esc(c.code)}" class="${off.has(c.code) ? "" : "on"}" title="Include or leave out this board">${off.has(c.code) ? "" : "✓ "}${esc(c.name)} <small>${colRows(c).length}</small></button>`).join("")}</span><button class="iconbtn" data-xball="1">All</button><button class="iconbtn" data-xball="0">None</button></div>` : "";
   $("#xpanel").innerHTML =
     `<div class="xrow"><span class="xl">From</span>${seg("data-xfrom", o.from, froms)}${state.picks.length ? "" : `<span class="sub">Use <b>Select</b> to pick stocks.</span>`}</div>` +
+    boardRow +
     `<div class="xrow"><span class="xl">How many</span>${seg("data-xn", o.n, XN.map(([v, l]) => [v, l + (v && each ? " each" : ""), pk]))}<span class="sub">${pk ? "All picked stocks go in." : "The top of each board in its current sort, after your filters."}</span></div>` +
     `<div class="xrow"><span class="xl">Stocks</span>${seg("data-xonly", o.only, [["all", "All"], ["new", prev ? `Only new since ${esc(prev)}` : "Only new (no earlier scan)", pk || !prev]])}</div>` +
     `<div class="xrow"><span class="xl">On 2+ boards</span>${seg("data-xmulti", o.multi ? 1 : 0, [[0, "Leave in place"], [1, "Own section at top", pk || o.from === "board" || cols.length < 2]])}<span class="sub">TradingView takes each stock once, so normally it stays under the first board it's on.</span></div>` +
@@ -2815,7 +2829,9 @@ $("#xpanel").onclick = e => {
   const d = b.dataset, o = state.xo;
   if(d.xdo){ xDo(d.xdo); return; }
   if("xdone" in d){ state.xOpen = false; syncX(); return; }
-  if(d.xfrom) o.from = d.xfrom;
+  if(d.xb){ const off = new Set(o.off || []); off.has(d.xb) ? off.delete(d.xb) : off.add(d.xb); o.off = [...off]; }
+  else if(d.xball != null){ const shown = columns().map(c => c.code); o.off = d.xball === "1" ? (o.off || []).filter(c => !shown.includes(c)) : [...new Set([...(o.off || []), ...shown])]; }
+  else if(d.xfrom) o.from = d.xfrom;
   else if(d.xn != null) o.n = +d.xn;
   else if(d.xonly) o.only = d.xonly;
   else if(d.xmulti != null) o.multi = d.xmulti === "1";
@@ -2898,6 +2914,7 @@ function renderFilterPanel(){
     ${lab("1-month change", sel("m1", [["","Any"],[0,"Up (0%+)"],[10,"10%+"],[20,"20%+"],[30,"30%+"]]))}
     ${lab("Today's move", sel("today", [["","Any"],["gap4","Gapped up 4%+"],["nochase","Not chasing (up less than 1 ADR)"]]))}
     <div class="fsec">Volume, strength &amp; more</div>
+    ${lab("Card score", sel("sc", [["","Any"],["ge90","≥ 90 (90 or higher)"],["ge80","≥ 80"],["ge70","≥ 70"],["le80","≤ 80 (80 or lower)"],["le70","≤ 70"],["le60","≤ 60 (shorts)"]]))}
     ${lab("Relative volume today", sel("rvol", [[0,"Any"],[1,"1x+ (above average)"],[1.5,"1.5x+"],[2,"2x+"],[3,"3x+"]]))}
     ${lab("In how many scans", sel("multi", [[0,"Any"],[2,"2+ badges"],[3,"3+ badges"],[4,"4+ badges"]]))}
     ${lab("Short interest (% of float)", sel("si", [[0,"Any"],[5,"5%+"],[10,"10%+"],[20,"20%+ (crowded)"]]))}
@@ -2972,7 +2989,8 @@ try{ const xo = JSON.parse(store.get("export") || "{}");
   if(["shown","picked"].includes(xo.from)) state.xo.from = xo.from;
   if(XN.some(([v]) => v === xo.n)) state.xo.n = xo.n;
   if(xo.only === "new") state.xo.only = "new";
-  state.xo.multi = !!xo.multi; }catch{}
+  state.xo.multi = !!xo.multi;
+  if(Array.isArray(xo.off)) state.xo.off = xo.off.filter(c => typeof c === "string"); }catch{}
 renderTray();
 try{ const sh = JSON.parse(store.get("sideshut") || "[]"); if(Array.isArray(sh)) state.sideShut = sh.filter(x => ["lists","traders","custom"].includes(x)); }catch{}
 state.trader = TRADERS.some(t => t.id === store.get("trader")) ? store.get("trader") : "all";
