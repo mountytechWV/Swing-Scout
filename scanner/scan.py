@@ -44,9 +44,12 @@ import argparse
 import datetime as dt
 import io
 import json
+import logging
 import re
 import sys
+import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -407,42 +410,149 @@ def _reset_yahoo_token() -> None:
         print(f"  couldn't reset the Yahoo token: {e}", file=sys.stderr)
 
 
-INFO_WAITS = [60, 180, 300, 300, 300, 420, 420, 420]   # seconds to pause before each retry when Yahoo blocks company lookups
+# How long to keep asking Yahoo for company data. Pauses get longer while it stays blocked and start over (at the
+# second step) once a try gets something. All pauses in a run share one budget, so the scan always finishes.
+INFO_PAUSES = [60, 180, 300, 300, 300, 420]   # seconds
+INFO_BUDGET = 2400            # 40 minutes of pauses at most, for the whole run
+INFO_EMPTY_TRIES = 3          # when 10% or fewer are left: quit after this many tries in a row that get nothing
+INFO_ABORT = 15               # this many refusals in a row = blocked, so stop asking for the rest of the list
+NOT_ASKED = "not asked"
+_info_paused = 0              # seconds of the budget used so far
 
 
 def has_info(i: dict | None) -> bool:
     return bool(i and (i.get("marketCap") or i.get("sector")))
 
 
-def fetch_info(tickers: list[str]) -> dict[str, dict]:
-    """Company lookups, with pauses and retries when Yahoo blocks them. The pauses are shared by the whole
-    run (about 40 minutes at most)."""
-    out = _fetch_info_once(tickers)
+def _why_failed(text: str) -> str:
+    """Group a Yahoo error: 'blocked' (worth a pause and another try), 'no data' (Yahoo has nothing), or 'error'."""
+    low = text.lower()
+    if re.search(r"too many requests|rate.?limit|unauthorized|invalid crumb|\b(401|403|429|999)\b", low):
+        return "blocked"
+    if re.search(r"\b404\b|not found|no fundamentals", low):
+        return "no data"
+    return "error"
+
+
+class _YahooNotes(logging.Filter):
+    """yfinance often logs a refusal and hands back an empty answer instead of raising. While a lookup is running on
+    this thread, collect those messages so the reason is known (and the log isn't flooded with one line per stock)."""
+    local = threading.local()
+
+    def filter(self, record):
+        notes = getattr(self.local, "notes", None)
+        if notes is None:
+            return True
+        notes.append(record.getMessage())
+        return False
+
+
+def fetch_info(tickers: list[str], background: bool = False, report: dict | None = None) -> dict[str, dict]:
+    """Company lookups. Stocks Yahoo refused are asked for again after a pause, down to the last one, until:
+      - every stock has an answer (Yahoo having no data for a stock counts as an answer),
+      - Yahoo is answering but turned the same leftover stocks down twice in a row,
+      - 10% or fewer are left and 3 tries in a row got nothing, or
+      - the run's 40 minutes of pauses are used up.
+    `background` lookups (profiles for stocks not on tonight's lists) only wait when more than 10% failed."""
+    global _info_paused
+    few = max(10, 0.10 * len(tickers))
+    out, why, _ = _fetch_info_once(tickers)
+    _log_info_why("first try", why)
+    step = empty = refused = tries = 0
     while True:
-        missing = [t for t in tickers if not has_info(out.get(t))]
-        if len(missing) <= max(10, 0.10 * len(tickers)) or not INFO_WAITS:   # a handful missing is normal (new listings)
+        todo = [t for t in tickers if why.get(t, ("",))[0] in ("blocked", "error")]
+        none = [t for t in tickers if why.get(t, ("",))[0] == "no data"]
+        if len(none) > few:                  # far too many "no data" answers to be true: treat it as a problem
+            todo += none
+        blocked = any(why[t][0] == "blocked" for t in todo)
+        if not todo:
+            quit_why = "done"
+        elif background and len(todo) <= few:
+            quit_why = "left for the next scan"
+        elif refused >= 2:
+            quit_why = "Yahoo is answering but keeps refusing these"
+        elif empty >= INFO_EMPTY_TRIES and (len(todo) <= few or not blocked):
+            quit_why = f"{empty} tries in a row got nothing"
+        elif _info_paused + INFO_PAUSES[min(step, len(INFO_PAUSES) - 1)] > INFO_BUDGET:
+            quit_why = f"the {INFO_BUDGET // 60} minutes allowed for waiting are used up"
+        else:
+            quit_why = ""
+        if quit_why:
             break
-        pause = INFO_WAITS.pop(0)
-        print(f"  Yahoo gave no company data for {len(missing)} of {len(tickers)}; retrying in {pause}s", flush=True)
+        pause = INFO_PAUSES[min(step, len(INFO_PAUSES) - 1)]
+        tries += 1
+        print(f"  {len(todo)} of {len(tickers)} still missing; retry {tries} in {pause}s", flush=True)
         time.sleep(pause)
+        _info_paused += pause
         _reset_yahoo_token()
-        if not any(has_info(i) for i in _fetch_info_once(missing[:3], workers=1).values()):
-            continue                # still blocked: pause again before asking for the rest
-        out.update({t: i for t, i in _fetch_info_once(missing, workers=4).items() if has_info(i)})
-    print(f"  company data for {sum(has_info(i) for i in out.values())} of {len(tickers)}", flush=True)
+        # Knock first: a stock that worked earlier (or the first 3 missing) shows whether Yahoo is letting us in
+        good = next((t for t in tickers if t not in why), None)
+        knock = [good] if good else todo[:3]
+        _, kwhy, _ = _fetch_info_once(knock, workers=1)
+        if all(kwhy.get(t, ("",))[0] in ("blocked", "error") for t in knock):
+            print("  still blocked", flush=True)
+            empty, step = empty + 1, step + 1
+            continue
+        got, gwhy, aborted = _fetch_info_once(todo, workers=4)
+        gained = sum(t not in gwhy or (gwhy[t][0] == "no data" and why[t][0] != "no data") for t in todo)
+        for t in todo:
+            if has_info(got.get(t)) or not has_info(out.get(t)):
+                out[t] = got.get(t) or out.get(t) or {}
+            if t in gwhy:
+                why[t] = gwhy[t]
+            else:
+                why.pop(t, None)
+        _log_info_why(f"retry {tries}, got {gained}", gwhy)
+        if gained:
+            empty, refused, step = 0, 0, 1
+        else:
+            empty, step, refused = empty + 1, step + 1, (refused if aborted else refused + 1)
+    left = {k: [t for t in tickers if why.get(t, ("",))[0] == k] for k in ("blocked", "error", "no data")}
+    print(f"  company data for {sum(has_info(out.get(t)) for t in tickers)} of {len(tickers)} after "
+          f"{tries} retr{'y' if tries == 1 else 'ies'}" + ("" if quit_why == "done" else f"; stopped: {quit_why}"), flush=True)
+    for k, ts in left.items():
+        if ts:
+            print(f"    {k}: {len(ts)} ({' '.join(ts[:40])}{' ...' if len(ts) > 40 else ''})", flush=True)
+    if report is not None:
+        report.update({"tries": tries, "stopped": quit_why, "blocked": len(left["blocked"]),
+                       "error": len(left["error"]), "noData": len(left["no data"]),
+                       "missing": (left["blocked"] + left["error"])[:200]})
     return out
 
 
-def _fetch_info_once(tickers: list[str], workers: int = 8) -> dict[str, dict]:
-    """Profile + fundamentals + next earnings date, one Yahoo call per ticker."""
+def _log_info_why(label: str, why: dict[str, tuple[str, str]]) -> None:
+    """One line per reason, with a sample of what Yahoo said."""
+    for kind in ("blocked", "error", "no data"):
+        hits = [m for k, m in why.values() if k == kind]
+        if hits:
+            said = [m for m in hits if m != NOT_ASKED]
+            skipped = len(hits) - len(said)
+            print(f"  {label}: {len(hits)} {kind}" + (f", {skipped} of them not asked once Yahoo was refusing" if skipped else "")
+                  + (f". Yahoo mostly said: {Counter(said).most_common(1)[0][0]}" if said else ""), flush=True)
+
+
+def _fetch_info_once(tickers: list[str], workers: int = 8) -> tuple[dict[str, dict], dict[str, tuple[str, str]], bool]:
+    """Profile + fundamentals + next earnings date, one lookup per ticker. Returns (answers, why, aborted): `why`
+    has (kind, message) for each ticker without a full answer; `aborted` = Yahoo blocked us partway through."""
     import yfinance as yf
 
+    ylog = logging.getLogger("yfinance")
+    if not any(isinstance(f, _YahooNotes) for f in ylog.filters):
+        ylog.addFilter(_YahooNotes())
+    why: dict[str, tuple[str, str]] = {}
+    row, lock = [0], threading.Lock()
+
     def one(t):
+        if row[0] >= INFO_ABORT:
+            why[t] = ("blocked", NOT_ASKED)
+            return t, {}
+        got, kind, text = {}, "", ""
         for attempt in range(2):
+            _YahooNotes.local.notes = notes = []
             try:
                 i = yf.Ticker(t).info or {}
                 ts = [i.get("earningsTimestampStart"), i.get("earningsTimestamp")]
-                return t, {
+                got = {
                     "marketCap": i.get("marketCap"), "sector": i.get("sector"),
                     "industry": i.get("industry"), "name": i.get("shortName"),
                     "epsGrowth": i.get("earningsQuarterlyGrowth"),
@@ -453,12 +563,29 @@ def _fetch_info_once(tickers: list[str], workers: int = 8) -> dict[str, dict]:
                     "floatShares": i.get("floatShares"),
                     "ipoTs": (i.get("firstTradeDateMilliseconds") or 0) / 1000 or i.get("firstTradeDateEpochUtc"),
                 }
-            except Exception:
-                time.sleep(2)
-        return t, {}
+                kind, text = "", ""
+            except Exception as e:
+                kind, text = _why_failed(f"{type(e).__name__} {e}"), f"{type(e).__name__}: {e}"
+            finally:
+                _YahooNotes.local.notes = None
+            if not kind and not got.get("sector"):     # no company profile: did Yahoo refuse, or have nothing?
+                bad = [n for n in notes if _why_failed(n) == "blocked"]
+                if bad:
+                    kind, text = "blocked", bad[-1]
+                elif not has_info(got):
+                    kind, text = "no data", (notes[-1] if notes else "empty answer")
+            if kind != "error":
+                break
+            time.sleep(2)
+        with lock:
+            row[0] = row[0] + 1 if kind == "blocked" else 0
+        if kind:
+            why[t] = (kind, " ".join(text.split())[:160])
+        return t, got
 
     with ThreadPoolExecutor(workers) as ex:
-        return dict(ex.map(one, tickers))
+        out = dict(ex.map(one, tickers))
+    return out, why, row[0] >= INFO_ABORT
 
 
 # --------------------------------------------------------------------------
@@ -2484,9 +2611,9 @@ def cap_per_scan(stocks: list[dict], cfg=CFG, removed: list | None = None) -> li
 # --------------------------------------------------------------------------
 # Company profile cache (sector / industry / shares) for the whole universe
 # --------------------------------------------------------------------------
-# Growth and earnings dates are only a backup for nights when Yahoo blocks the lookups
+# Growth, earnings dates and short interest are only a backup for nights when Yahoo blocks the lookups
 PROFILE_KEYS = ("sector", "industry", "name", "shares", "epsGrowth", "salesGrowth", "roe", "earningsTs",
-                "floatShares", "ipoTs")
+                "floatShares", "ipoTs", "shortFloat", "shortRatio")
 
 
 def load_profiles() -> dict:
@@ -2921,6 +3048,20 @@ def _now_et() -> dt.datetime:
     return dt.datetime.now(ZoneInfo("America/New_York"))
 
 
+def late_symbols(bars: dict, stale: list[str]) -> list[str]:
+    """Symbols left out because their newest price is missing that trade enough to be on a list ($10+ and about
+    $10M a day over their last 20 days), biggest first. Only for the log and status file."""
+    out = []
+    for t in stale:
+        df = bars.get(t)
+        if df is None or not len(df):
+            continue
+        dv = float((df["Close"] * df["Volume"]).tail(20).mean())
+        if float(df["Close"].iloc[-1]) >= 10 and dv >= 10e6:
+            out.append((dv, t))
+    return [t for _, t in sorted(out, reverse=True)]
+
+
 def bar_freshness(bars: dict[str, pd.DataFrame], day: dt.date) -> tuple[int, list[str]]:
     """Percent of symbols whose last bar is `day`, and the ones that aren't."""
     last = {t: pd.Timestamp(df.index[-1]).date() for t, df in bars.items() if df is not None and len(df)}
@@ -3074,11 +3215,16 @@ def run_scan(args):
     if target and scan_day != target:
         raise RuntimeError(f"Most of the download stops at {scan_day}, not {target}. Kept the last scan. Try again in a little while.")
     pct, stale = bar_freshness(bars, scan_day)
+    late = late_symbols(bars, stale)       # before they're removed: which of them trade enough to matter
     for t in stale:
         if t not in etfs:
             bars.pop(t, None)
-    fresh.update({"scanDay": scan_day.isoformat(), "pct": pct, "dropped": len(stale)})
+    fresh.update({"scanDay": scan_day.isoformat(), "pct": pct, "dropped": len(stale), "droppedLiquid": late[:100]})
     print(f"{pct}% of symbols have {scan_day} bars; left out {len(stale)} that stop earlier")
+    if stale:
+        rest = sorted(set(stale) - set(late))
+        print(f"  left out, $10+ and $10M+ a day: {len(late)} ({' '.join(late) or 'none'})")
+        print(f"  left out, smaller: {len(rest)} ({' '.join(rest[:300])}{' ...' if len(rest) > 300 else ''})")
     etf_chg = etf_changes(bars)
     etf_bars = {sym: (bars.get(sym) if sym in names else bars.pop(sym, None)) for sym in etfs}
     print(f"bars for {len(bars)} symbols ({time.time() - t0:.0f}s)")
@@ -3089,12 +3235,14 @@ def run_scan(args):
     print(f"{scanned} liquid stocks, {len(cands)} candidates as of {as_of}; fetching profiles...")
     profiles = load_profiles()
     want = [s["ticker"] for s in cands if not s["etf"]]
-    info = fetch_info(want)
+    lookups: dict = {}
+    info = fetch_info(want, report=lookups)
     fetch_eps_per_share([s["ticker"] for s in cands if not s["etf"]
                          and (s["_on"] or "CWH" in s["badges"] or "FB" in s["badges"])], info)
     fresh["infoPct"] = round(100 * sum(has_info(info.get(t)) for t in want) / len(want)) if want else 100
+    fresh["info"] = lookups       # retries, why it stopped, and which stocks are on saved data
     merge_profiles(profiles, info, dt.date.today().isoformat())
-    extra = refresh_profiles(profiles, [u["ticker"] for u in uni], fetch_info)
+    extra = refresh_profiles(profiles, [u["ticker"] for u in uni], lambda ts: fetch_info(ts, background=True))
     save_profiles(profiles)
     print(f"profiles: {len(profiles)} cached, {extra} refreshed this run")
     removed: list[dict] = []
