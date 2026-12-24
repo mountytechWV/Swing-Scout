@@ -2465,7 +2465,9 @@ def apply_info(cands: list[dict], info: dict[str, dict], as_of: str, etf_chg: di
             s["shortFloat"] = round(i["shortFloat"] * 100, 1)
         if i.get("shortRatio") is not None:
             s["shortRatio"] = round(i["shortRatio"], 1)
-        if i.get("floatShares"):
+        # Yahoo's float is in home-market shares for many foreign stocks (ARGX, RELX): more than the whole company, so blank
+        total = i.get("shares") or (mc / s["close"] if mc and s["close"] else None)
+        if i.get("floatShares") and not (total and i["floatShares"] > max(total, (mc or 0) / s["close"]) * 1.02):
             s["floatM"] = round(i["floatShares"] / 1e6, 1)
         # Days since the first trade: Yahoo's first-trade date, else the first saved bar when history starts
         # well after the download window (a recent listing)
@@ -3001,6 +3003,11 @@ def log_check(ok: bool, message: str, fresh: dict) -> None:
         bits.append(f"{fresh['scanDay']} prices {fresh.get('pct')}%")
     if fresh.get("infoPct") is not None:
         bits.append(f"company data {fresh['infoPct']}%" + (f" ({h['noInfo']} still missing, {h['infoTries']} rechecks)" if h.get("noInfo") else ""))
+    if (fresh.get("compared") or {}).get("day") == fresh.get("scanDay") and fresh.get("compared"):
+        c = fresh["compared"]
+        bits.append(f"second source: {c['fixed']} fixed, {c['stillOff']} still off")
+    if fresh.get("splitsFixed"):
+        bits.append("splits corrected: " + ", ".join(sorted(fresh["splitsFixed"])))
     bits.append("blank days: " + (", ".join(blank) or "none"))
     if part:
         bits.append("partial days: " + ", ".join(part))
@@ -3363,7 +3370,8 @@ def run_scan(args):
     if done and target.isoformat() in listed:     # published with some stocks missing: see if the rest came in
         waiting.insert(0, target.isoformat())
     from session import recheck_due
-    again = None
+    import crosscheck
+    again, market, suspects = None, None, {}
     if done:      # an automatic run that's only here for the waiting days and missing company data
         print(f"{target} is already published; checking on {', '.join(waiting) or 'nothing'}")
         fresh = _load("status").get("freshness") or {}
@@ -3371,6 +3379,16 @@ def run_scan(args):
         # A day published without some stocks' prices gets a full redo below when they come in, so only recheck others
         if recheck_due(target, _load("recheck")) and target.isoformat() not in waiting:
             again = recheck_info(target)
+        if crosscheck.due(target, latest) and target.isoformat() not in waiting:
+            market = _second_source(target)
+            if market and again is None:
+                again = fresh.get("info") or {"stopped": "saved"}
+                try:                      # the night's company data is still good: only prices are being checked
+                    night = json.loads(NIGHT_INFO.read_text(encoding="utf-8"))
+                    if night.get("day") == target.isoformat():
+                        _info_memo.update(night.get("info") or {})
+                except Exception:
+                    pass
         if not waiting and again is None:
             return days_left, fresh
     else:
@@ -3390,8 +3408,18 @@ def run_scan(args):
         pre, tickers = schwab_quote_bars(client, quotes, cache, target, tickers, limiter)
     n_tickers = len(tickers) + len(pre)
     bars = {**pre, **bars_fn(list(dict.fromkeys(tickers + etfs)), start)}
+    compared = None
+    if market:
+        before = dt.date.fromisoformat(start).toordinal() - 30
+        compared, suspects = crosscheck.refresh_day(bars, market, target, download_bars, cache, keep_from=before)
     if cache is not None:
         cache.save()
+    if target and crosscheck.key() and args.provider == "yahoo":
+        fresh.pop("splitsFixed", None)
+        try:
+            fresh["splitsFixed"] = crosscheck.fix_splits(bars, target)
+        except Exception as e:            # a second source that's down never stops the scan
+            print(f"splits not checked this run: {e if isinstance(e, crosscheck.Unavailable) else type(e).__name__}", flush=True)
 
     if not done:
         day = target
@@ -3411,7 +3439,10 @@ def run_scan(args):
             print(f"keeping the published {target} scan: {problem}")
         else:
             scan_one_day(args, dict(bars), names, target, leave, fresh, n_tickers, cache, bars_fn, checked=True, t0=t0,
-                         again=again)
+                         again=again, suspects=suspects)
+            if market:
+                crosscheck.save_state(day=target.isoformat(), done=True, fixed=compared, stillOff=sorted(suspects))
+                fresh["compared"] = {"day": target.isoformat(), "fixed": compared, "stillOff": len(suspects)}
     filled = []
     for d in waiting:
         day = dt.date.fromisoformat(d)
@@ -3436,6 +3467,23 @@ def run_scan(args):
     return days_left, fresh
 
 
+def _second_source(target: dt.date) -> dict | None:
+    """Massive's prices for the published day, or None if they aren't out yet. Counts the try first, so a comparison
+    that crashes can't repeat all night."""
+    import crosscheck
+    try:
+        market = crosscheck.market_day(target.isoformat())
+    except crosscheck.Unavailable as e:
+        print(f"second source: {target} not compared: {e}", flush=True)
+        return None
+    if len(market) < crosscheck.MIN_ROWS:
+        return None
+    st = crosscheck._read(crosscheck.STATE)
+    crosscheck.save_state(day=target.isoformat(), done=False,
+                          tries=(st.get("tries", 0) if st.get("day") == target.isoformat() else 0) + 1)
+    return market
+
+
 def _held(fresh: dict, target: dt.date, why: str, cache) -> dict:
     """The target day didn't pass: leave it blank, throw out its saved prices, and let the next run check again."""
     hold_day(target.isoformat(), why)
@@ -3447,7 +3495,8 @@ def _held(fresh: dict, target: dt.date, why: str, cache) -> dict:
 
 
 def scan_one_day(args, bars: dict, names: dict, scan_day: dt.date, leave: dict, fresh: dict, n_tickers: int, cache,
-                 bars_fn, checked: bool, t0: float, older: bool = False, again: dict | None = None) -> None:
+                 bars_fn, checked: bool, t0: float, older: bool = False, again: dict | None = None,
+                 suspects: dict | None = None) -> None:
     """Scan `scan_day` from bars that already passed daycheck and publish it. `older` = filling in a past day.
     `again` = the lookup report when the newest day is rebuilt with company data that came in late."""
     etfs = ALL_ETFS
@@ -3470,6 +3519,12 @@ def scan_one_day(args, bars: dict, names: dict, scan_day: dt.date, leave: dict, 
     print(f"bars for {len(bars)} symbols ({time.time() - t0:.0f}s)")
 
     cands, scanned, as_of, uni = technical_pass(bars, names, bench=etf_bars.get("SPY"), qqq=etf_bars.get("QQQ"))
+    if suspects:            # Yahoo and the second source still disagree: keep only badges that pass on both
+        import crosscheck
+        both = {t: crosscheck.with_market_bar(df, suspects[t]) if t in suspects else df for t, df in bars.items()}
+        second = technical_pass(both, names, bench=etf_bars.get("SPY"), qqq=etf_bars.get("QQQ"))[0]
+        off = crosscheck.keep_shared_badges(cands, second, suspects)
+        print(f"badges left off, not the same on both sources: {len(off)}" + (f" ({'; '.join(off[:60])})" if off else ""))
     if not cands:
         raise RuntimeError("No stocks passed the filters. Check the data download in logs/scan.log.")
     print(f"{scanned} liquid stocks, {len(cands)} candidates as of {as_of}; fetching profiles...")
