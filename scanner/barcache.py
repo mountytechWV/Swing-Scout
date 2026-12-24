@@ -19,6 +19,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import daycheck
+from session import is_session
+
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 CACHE_FILE = CACHE_DIR / "bars.pkl.gz"
 VERSION = 1
@@ -64,6 +67,22 @@ class BarCache:
         idx = pd.DatetimeIndex([dt.date.fromordinal(int(x)) for x in a[:, 0]]).as_unit("ns")
         return pd.DataFrame(a[:, 1:].astype(float), index=idx, columns=COLS)
 
+    def short_days(self, day: dt.date) -> list[int]:
+        """Trading days that most liquid stocks are missing in the saved history (the source left them out)."""
+        rows = {}
+        for t, a in self.bars.items():
+            if len(a) and (t in daycheck.MUST_HAVE or float((a[-20:, 4] * a[-20:, 5]).mean()) >= 5e6):
+                rows[t] = (a[:, 0], a[:, 5])
+        return sorted(daycheck.short_days(rows, day))
+
+    def forget(self, day: dt.date) -> None:
+        """Throw out `day` and anything after it, so a day that failed its check is downloaded again."""
+        k = day.toordinal()
+        for t, a in self.bars.items():
+            if len(a) and a[-1, 0] >= k:
+                self.bars[t] = a[a[:, 0] < k]
+                self.dirty = True
+
     def last_day(self, t: str) -> int | None:
         a = self.bars.get(t)
         return int(a[-1, 0]) if a is not None and len(a) else None
@@ -83,8 +102,8 @@ class BarCache:
 
     def note_hits(self, tickers, day: str) -> None:
         for t in tickers:
-            self.hits[t] = day
-        cutoff = (dt.date.fromisoformat(day) - dt.timedelta(days=120)).isoformat()
+            self.hits[t] = max(day, self.hits.get(t, ""))     # a filled-in older day never replaces a newer one
+        cutoff = (dt.date.fromisoformat(max([day, *self.hits.values()])) - dt.timedelta(days=120)).isoformat()
         self.hits = {t: d for t, d in self.hits.items() if d >= cutoff}
         self.dirty = True
 
@@ -113,6 +132,16 @@ def _same_prices(old: pd.DataFrame, new: pd.DataFrame) -> bool | None:
     return float(np.median(np.abs(b[ok] / a[ok] - 1))) < SPLIT_TOL
 
 
+def _keep_saved(old: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
+    """The new download, plus real saved bars for trading days it left out. Each bar stays on its own date: a day
+    nobody has stays missing (daycheck then holds the scan back)."""
+    if old is None:
+        return new
+    extra = old[~old.index.isin(new.index) & (old["Volume"] > 0)]
+    extra = extra[[is_session(d) for d in extra.index.date]]
+    return pd.concat([extra, new]).sort_index() if len(extra) else new
+
+
 def cached_fetch(raw_fn, cache: BarCache, day: dt.date | None, history_start: str):
     """Wrap a download function `raw_fn(symbols, start) -> {ticker: DataFrame}` so saved bars are reused.
     Bars after `day` are never saved (a half-finished day would otherwise stick). Requests that reach further
@@ -128,10 +157,19 @@ def cached_fetch(raw_fn, cache: BarCache, day: dt.date | None, history_start: st
         full, incr = [], {}
         big = len(syms) > 200     # only the main download, not the freshness probe, does the monthly refresh
         due = []
+        short = cache.short_days(day or dt.date.today()) if cache.bars else []   # days the source left out before
+        recent = daycheck.sessions(dt.date.fromordinal(today - 20), dt.date.fromordinal(today))[-daycheck.HOLE_DAYS:]
+        redo = {}                 # symbols with a missing day: ask again from before it
         have = []                 # already saved through the target day (e.g. a second scan the same evening)
         for t in syms:
             last = cache.last_day(t)
-            if upto is not None and last is not None and last >= upto and today - cache.full.get(t, 0) <= FULL_EVERY_DAYS:
+            if last is not None:
+                a = cache.bars[t]
+                days = set(a[a[:, 5] > 0, 0].astype(int).tolist())
+                miss = [s for s in {*short, *recent} if a[0, 0] < s <= today and s not in days]
+                if miss:
+                    redo[t] = min(miss)
+            if upto is not None and last is not None and last >= upto and t not in redo and today - cache.full.get(t, 0) <= FULL_EVERY_DAYS:
                 have.append(t)        # nothing new to download: only finished days are ever saved
                 continue
             if last is None or today - last > GAP_FULL_DAYS:
@@ -152,7 +190,10 @@ def cached_fetch(raw_fn, cache: BarCache, day: dt.date | None, history_start: st
         if incr:
             groups: dict[str, list[str]] = {}
             for t, last in incr.items():
-                s = dt.date.fromordinal(last - OVERLAP_DAYS).isoformat()
+                s = last - OVERLAP_DAYS
+                if t in redo and short and redo[t] < s:
+                    s = min(redo[t], short[0]) - OVERLAP_DAYS
+                s = dt.date.fromordinal(s).isoformat()
                 groups.setdefault(s, []).append(t)
             for s, ts in sorted(groups.items()):
                 got = raw_fn(ts, max(s, start))
@@ -165,7 +206,7 @@ def cached_fetch(raw_fn, cache: BarCache, day: dt.date | None, history_start: st
                     if same is not True:        # split or a gap in the saved history
                         full.append(t)
                         continue
-                    merged = pd.concat([old[old.index < new.index[0]], new])
+                    merged = _keep_saved(old, new)
                     cache.put(t, merged, full=False, keep_from=keep_from, upto=upto)
                     out[t] = merged
         if full:
@@ -175,6 +216,9 @@ def cached_fetch(raw_fn, cache: BarCache, day: dt.date | None, history_start: st
             for t in full:
                 new = got.get(t)
                 if new is not None and len(new):
+                    old = cache.get(t)
+                    if old is not None and _same_prices(old, new) is True:
+                        new = _keep_saved(old, new)
                     cache.put(t, new, full=True, keep_from=keep_from, upto=upto)
                     out[t] = new
                 elif cache.get(t) is not None:

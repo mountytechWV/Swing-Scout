@@ -114,6 +114,14 @@ The page shows a yellow banner when the Schwab login has 2 days or less left, an
 ## Saved price history
 Each scan keeps about 14 months of daily prices in a `cache` folder (on GitHub, in the Actions cache), so a normal night only downloads the last couple of weeks for each symbol. A stock whose older prices change (a split) gets its full history again, and every symbol gets a full re-download about once a month, spread across nights. If the saved history is missing, the scan downloads everything and rebuilds it. Run with `--no-cache` to ignore it.
 
+**Missing days:** before a scan is published, the scanner checks that:
+- each stock has the day's own prices, not a copy of the day before
+- no trading day is missing from the history behind it
+
+**95% or more of actively traded stocks complete:** published. **50% to 94%:** published without the missing stocks, and redone when more prices come in. **Under 50%, or SPY or QQQ missing a day:** the day stays blank. Days that aren't complete go on the waiting list (`data/pending.json`), and every later run checks them again. Old prices are never used to fill a gap. On GitHub that's every 20 minutes on weekday evenings and about hourly overnight; on the PC it's each time the scan runs. A single stock missing one of the last 10 trading days is left off the lists.
+
+Weekends and the regular NYSE holidays are built in, for any year. If the market closes for an unplanned day, add the date to `SPECIAL_CLOSURES` in `scanner/session.py`. Otherwise the scan keeps waiting for prices that won't come.
+
 - **PC:** today's prices come from the Schwab quotes the scan already gets, after checking a sample of 60 against Schwab's daily bars. If they don't match, it falls back to downloading price history for every symbol.
 - **GitHub:** symbols nowhere near any scan's cutoff (under $7 every day for 20 days, or never 50k shares and $5M in a day) are skipped on weeknights. They're still re-checked every 5-9 days, and anything Yahoo's screener shows trading at $10+ on 100k+ shares that day, or that was on a list in the last 3 months, is always scanned. If the screener fails, nothing is skipped.
 

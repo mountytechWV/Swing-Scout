@@ -15,7 +15,9 @@ ET = ZoneInfo("America/New_York")
 DATA = Path(__file__).resolve().parent.parent / "data"
 READY_AT = dt.time(17, 55)    # scheduled runs: from this time ET, today's close is the one to scan
 MANUAL_AT = dt.time(16, 15)   # "Run workflow" by hand: today's close counts from here
-FRESH_MIN = 95                # a scan made with less than this share of fresh prices is redone by a later run
+# Unplanned full-day closures (a national day of mourning, a storm). Add the date here if one happens; otherwise the
+# scan waits for prices that will never come. Example: dt.date(2025, 1, 9)
+SPECIAL_CLOSURES = {dt.date(2025, 1, 9)}
 
 
 def _easter(y: int) -> dt.date:
@@ -56,7 +58,7 @@ def market_holidays(y: int) -> set[dt.date]:
 
 
 def is_session(day: dt.date) -> bool:
-    return day.weekday() < 5 and day not in market_holidays(day.year)
+    return day.weekday() < 5 and day not in market_holidays(day.year) and day not in SPECIAL_CLOSURES
 
 
 def target_session(now: dt.datetime | None = None, ready: dt.time = READY_AT) -> dt.date:
@@ -77,18 +79,20 @@ def _read(name: str) -> dict:
         return {}
 
 
-def scan_needed(target: dt.date, latest: dict, status: dict) -> tuple[bool, str]:
+def scan_needed(target: dt.date, latest: dict, pending: dict) -> tuple[bool, str]:
     as_of = latest.get("asOf") or ""
     if latest.get("demo") or as_of < target.isoformat():
         return True, f"{target} hasn't been scanned yet (last scan: {as_of or 'none'})"
-    fr = status.get("freshness") or {}
-    if as_of == target.isoformat() and fr.get("scanDay") == as_of and (fr.get("probePct") or 100) < FRESH_MIN:
-        return True, f"{target} was scanned with only {fr['probePct']}% fresh prices, so it's worth redoing"
+    if as_of == target.isoformat() and not latest.get("pricesChecked"):
+        return True, f"{target} was scanned without the missing-day check, so it gets redone"
+    waiting = sorted(pending.get("days") or {})
+    if waiting:
+        return True, f"{', '.join(waiting)} still waiting for complete prices"
     return False, f"{target} is already scanned"
 
 
 if __name__ == "__main__":
     now = dt.datetime.now(ET)
-    go, why = scan_needed(target_session(now), _read("latest.json"), _read("status.json"))
+    go, why = scan_needed(target_session(now), _read("latest.json"), _read("pending.json"))
     print(f"{now:%a %Y-%m-%d %H:%M} ET: {why}. {'Scanning.' if go else 'Nothing to do.'}", file=sys.stderr)
     print(f"go={int(go)}")

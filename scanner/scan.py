@@ -663,10 +663,16 @@ def schwab_quote_bars(client, quotes: dict, cache, day: dt.date, tickers: list[s
     due = sorted((t for t in tickers if today - cache.full.get(t, 0) > barcache.FULL_EVERY_DAYS),
                  key=lambda t: cache.full.get(t, 0))[: barcache.FULL_MAX_PER_RUN]
     due = set(due)
+    import daycheck
+    need = {*cache.short_days(prev), *daycheck.sessions(day - dt.timedelta(days=20), prev)[-daycheck.HOLE_DAYS + 1:]}
     ok = {}
     for t in tickers:
         q = quotes.get(t)
         a = cache.bars.get(t)
+        if a is not None and len(a):      # a missing day in the saved history: get the real daily bars again
+            days = set(a[a[:, 5] > 0, 0].astype(int).tolist())
+            if any(a[0, 0] < s and s not in days for s in need):
+                continue
         if (t in due or not q or q["day"] != day or a is None or int(a[-1, 0]) != prev.toordinal()
                 or not all(q[k] and q[k] > 0 for k in ("o", "h", "l", "c", "prev")) or q["v"] is None):
             continue
@@ -2848,8 +2854,67 @@ def mark_changes(stocks: list[dict], as_of: str) -> dict:
     return {"prevDate": prev_files[-1].stem, "dropped": {k: v for k, v in dropped.items() if v}}
 
 
+def scan_dates() -> list[str]:
+    """Published scan dates, newest first."""
+    return sorted((p.stem for p in (DATA / "history").glob("*.json")), reverse=True)
+
+
+def _load(name: str) -> dict:
+    try:
+        return json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def hold_day(day: str, why: str) -> None:
+    """Leave `day` blank and put it on the waiting list. An older scan of it that never had the missing-day check
+    is taken down, and the page goes back to the last good scan."""
+    days = _load("pending").get("days") or {}
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    old = days.get(day) or {}
+    days[day] = {"why": why, "since": old.get("since") or now, "lastTry": now, "tries": old.get("tries", 0) + 1}
+    save_data("pending", {"days": days})
+    print(f"{day} stays blank (check {days[day]['tries']}): {why}", flush=True)
+    if (DATA / "history" / f"{day}.json").exists() and not _load(f"history/{day}").get("pricesChecked"):
+        for ext in ("json", "js"):
+            (DATA / "history" / f"{day}.{ext}").unlink(missing_ok=True)
+        left = scan_dates()
+        save_data("index", {"dates": left})
+        if left and _load("latest").get("asOf") == day:
+            save_data("latest", _load(f"history/{left[0]}"))
+        print(f"  took down the earlier {day} scan: it was made without the missing-day check", flush=True)
+
+
+def settle_day(day: str, pct: int, missing: int) -> None:
+    """After publishing `day`: off the waiting list if it's complete, or kept on it as partial if stocks are missing."""
+    import daycheck
+    days = _load("pending").get("days") or {}
+    if pct < daycheck.MIN_PCT:
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        old = days.get(day) or {}
+        days[day] = {"why": f"{missing} stocks don't have complete prices yet.", "partial": pct, "missing": missing,
+                     "since": old.get("since") or now, "lastTry": now, "tries": old.get("tries", 0) + 1}
+        save_data("pending", {"days": days})
+        print(f"{day} is published at {pct}% complete; {missing} stocks left off until their prices come in", flush=True)
+        return
+    if days.pop(day, None) is not None or not (DATA / "pending.json").exists():
+        save_data("pending", {"days": days})
+
+
+def remark_next(day: str) -> None:
+    """After filling in an older day, redo the next scan's NEW tags and "dropped" lists against it."""
+    later = sorted(d for d in scan_dates() if d > day)
+    if not later:
+        return
+    d = _load(f"history/{later[0]}")
+    d.update(mark_changes(d["stocks"], later[0]))
+    save_data(f"history/{later[0]}", d)
+    if _load("latest").get("asOf") == later[0]:
+        save_data("latest", d)
+
+
 def write_output(stocks, universe_n, scanned_n, as_of, etf_chg, demo=False, cfg=CFG,
-                 groups=None, etfs=None, removed=None) -> Path:
+                 groups=None, etfs=None, removed=None, checked=False) -> Path:
     for s in stocks:
         if s["ticker"] in EXCHANGES:
             s["exch"] = EXCHANGES[s["ticker"]]
@@ -2858,7 +2923,7 @@ def write_output(stocks, universe_n, scanned_n, as_of, etf_chg, demo=False, cfg=
     payload = {
         "version": 2,
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "asOf": as_of, "demo": demo, "universe": universe_n, "scanned": scanned_n,
+        "asOf": as_of, "demo": demo, "pricesChecked": checked, "universe": universe_n, "scanned": scanned_n,
         "count": len(stocks), "sectorEtfs": etf_chg, "prevDate": changes["prevDate"], "dropped": changes["dropped"],
         "groups": groups or {"coverage": 0, "sectors": []}, "etfs": etfs or {"indexes": [], "sectors": []},
         "tooQuiet": removed or [],
@@ -2867,7 +2932,9 @@ def write_output(stocks, universe_n, scanned_n, as_of, etf_chg, demo=False, cfg=
     }
     hist = DATA / "history"
     hist.mkdir(parents=True, exist_ok=True)
-    save_data("latest", payload)
+    newest = _load("latest")
+    if demo or newest.get("demo") or as_of >= (newest.get("asOf") or ""):    # a filled-in older day never becomes "latest"
+        save_data("latest", payload)
     save_data(f"history/{as_of}", payload)
     files = sorted(hist.glob("*.json"), reverse=True)
     for old in files[cfg["history_keep"]:]:
@@ -3086,8 +3153,9 @@ def trim_after(bars_fn, day: dt.date):
 def wait_for_fresh(bars_fn, until: str | None, cfg=CFG, day: dt.date | None = None, wait_min: int = 0) -> dict:
     """Check a sample of liquid stocks for `day`'s bar (default today). With `until` (HH:MM ET) or `wait_min`,
     keep re-checking every fresh_retry_min minutes until fresh_min_pct of them have it or time runs out."""
+    import daycheck
     today = day or _now_et().date()
-    start = (today - dt.timedelta(days=10)).isoformat()
+    start = (today - dt.timedelta(days=30)).isoformat()
     deadline = None
     if until:
         hh, mm = (int(x) for x in until.split(":"))
@@ -3101,16 +3169,17 @@ def wait_for_fresh(bars_fn, until: str | None, cfg=CFG, day: dt.date | None = No
         checks += 1
         probe = bars_fn(FRESH_PROBE, start)
         pct, stale = bar_freshness(probe, today)
+        problem, _, good = daycheck.check(probe, today)
         now = _now_et()
         print(f"freshness check {checks} at {now:%H:%M} ET: {pct}% of {len(probe)} probe stocks have {today} bars"
-              + (f" (missing: {' '.join(stale[:12])})" if stale else ""), flush=True)
-        if pct >= cfg["fresh_min_pct"] or deadline is None:
+              + (f" (missing: {' '.join(stale[:12])})" if stale else "") + (f". {problem}" if problem else ""), flush=True)
+        if (min(pct, good) >= cfg["fresh_min_pct"] and not problem) or deadline is None:
             break
         if checks >= max_checks or now + dt.timedelta(minutes=step) > deadline:
             print(f"deadline {deadline:%H:%M} ET reached", flush=True)
             break
         time.sleep(cfg["fresh_retry_min"] * 60)
-    return {"day": today.isoformat(), "probePct": pct, "checks": checks, "checkedAt": f"{_now_et():%H:%M}", "checkedOn": _now_et().date().isoformat(),
+    return {"day": today.isoformat(), "problem": problem, "probePct": pct, "checks": checks, "checkedAt": f"{_now_et():%H:%M}", "checkedOn": _now_et().date().isoformat(),
             "waitedMin": (checks - 1) * cfg["fresh_retry_min"]}
 
 
@@ -3156,6 +3225,9 @@ def main() -> None:
         raise
 
 
+_info_memo: dict[str, dict] = {}    # company data already fetched this run (a filled-in day reuses it)
+
+
 def run_scan(args):
     t0 = time.time()
     names = load_universe()
@@ -3174,6 +3246,7 @@ def run_scan(args):
         tickers = schwab_prefilter(client, tickers, limiter=limiter, quotes_out=quotes)
         print(f"{len(tickers)} symbols pass the Schwab quote prefilter")
         bars_fn = lambda syms, st: schwab_bars(client, syms, st, limiter=limiter)
+    import daycheck
     target = None
     if not args.live:   # never save a half-finished day as a full one, on GitHub or on the PC
         from session import MANUAL_AT, READY_AT, target_session
@@ -3187,14 +3260,25 @@ def run_scan(args):
         bars_fn = barcache.cached_fetch(raw_fn, cache, target, start)
     if target:
         bars_fn = trim_after(bars_fn, target)
-    fresh = wait_for_fresh(bars_fn, args.wait_until, day=target, wait_min=args.wait_min)
-    if target and fresh["probePct"] < 50:
-        fresh["skipped"] = (f"Only {fresh['probePct']}% of the sample had {target} prices after {fresh['checks']} "
-                            f"check{'s' if fresh['checks'] != 1 else ''}. Kept the last scan. "
-                            + ("The next run will try again." if args.wait_min else "Try again in a little while."))
-        print(fresh["skipped"])
-        return days_left, fresh
-    if args.wait_until and fresh["probePct"] == 0:   # manual / weekend runs scan whatever the latest day is
+    # Days still blank because their prices weren't complete, newest first
+    waiting = sorted((d for d in (_load("pending").get("days") or {}) if target and d < target.isoformat()), reverse=True)
+    listed = _load("pending").get("days") or {}
+    latest = _load("latest")
+    done = bool(target and args.wait_min and latest.get("asOf") == target.isoformat() and latest.get("pricesChecked"))
+    if done and target.isoformat() in listed:     # published with some stocks missing: see if the rest came in
+        waiting.insert(0, target.isoformat())
+    if done:      # an automatic run that's only here for the waiting days
+        print(f"{target} is already published; checking on {', '.join(waiting) or 'nothing'}")
+        fresh = _load("status").get("freshness") or {}
+        fresh.pop("skipped", None)
+        if not waiting:
+            return days_left, fresh
+    else:
+        fresh = wait_for_fresh(bars_fn, args.wait_until, day=target, wait_min=args.wait_min)
+        problem = fresh.pop("problem")
+        if target and problem:       # a failed day. A partial one goes on: the stocks that are complete get published
+            return days_left, _held(fresh, target, problem, cache)
+    if args.wait_until and not target and fresh["probePct"] == 0:
         fresh["skipped"] = f"No {fresh['day']} bars after {fresh['checks']} checks (market holiday, or the data provider is late). Kept the last scan."
         print(fresh["skipped"])
         return days_left, fresh
@@ -3204,27 +3288,75 @@ def run_scan(args):
                                                                  protect=set(etfs) | set(FRESH_PROBE))
     if cache is not None and args.provider == "schwab" and quotes:
         pre, tickers = schwab_quote_bars(client, quotes, cache, target, tickers, limiter)
-    bars = {**pre, **bars_fn(tickers + etfs, start)}
+    n_tickers = len(tickers) + len(pre)
+    bars = {**pre, **bars_fn(list(dict.fromkeys(tickers + etfs)), start)}
     if cache is not None:
         cache.save()
-    # Scan day = the newest date most symbols have. Drop symbols whose data stops earlier, so no stock
-    # is scanned on an old bar while the page says it's today's.
-    last = pd.Series([pd.Timestamp(df.index[-1]).date() for df in bars.values() if len(df)])
-    counts = last.value_counts()
-    scan_day = max(d for d, k in counts.items() if k >= 0.5 * len(last))
-    if target and scan_day != target:
-        raise RuntimeError(f"Most of the download stops at {scan_day}, not {target}. Kept the last scan. Try again in a little while.")
+
+    if not done:
+        day = target
+        if day is None:      # --live: today's unfinished prices, on the newest date most symbols have
+            last = pd.Series([pd.Timestamp(df.index[-1]).date() for df in bars.values() if len(df)])
+            day = max(d for d, k in last.value_counts().items() if k >= 0.5 * len(last))
+        problem, leave, good = daycheck.check(bars, day)
+        if problem:
+            if target:
+                return days_left, _held(fresh, target, problem, cache)
+            raise RuntimeError(problem + " Kept the last scan.")
+        scan_one_day(args, dict(bars), names, day, leave, fresh, n_tickers, cache, bars_fn, checked=bool(target), t0=t0)
+        settle_day(day.isoformat(), good, len(leave))
+    filled = []
+    for d in waiting:
+        day = dt.date.fromisoformat(d)
+        cut = {t: df[df.index <= pd.Timestamp(day)] for t, df in bars.items()}
+        cut = {t: df for t, df in cut.items() if len(df)}
+        problem, leave, good = daycheck.check(cut, day)
+        was = listed[d].get("partial")
+        if problem and was is None:
+            hold_day(d, problem)
+        elif was is not None and (problem or good <= was):
+            print(f"{d}: still {was}% complete, so the published scan stays as it is")
+            settle_day(d, was, listed[d].get("missing", 0))
+        elif len(filled) < 2:        # at most two a run, so one run never takes too long; the rest go next time
+            print(f"{d}: prices are complete now, filling it in")
+            scan_one_day(args, cut, names, day, leave, fresh if day == target else {}, n_tickers, cache, trim_after(bars_fn, day), checked=True, t0=t0,
+                         older=True)
+            settle_day(d, good, len(leave))
+            remark_next(d)
+            filled.append(d)
+    if filled:
+        fresh["filled"] = filled
+    return days_left, fresh
+
+
+def _held(fresh: dict, target: dt.date, why: str, cache) -> dict:
+    """The target day didn't pass: leave it blank, throw out its saved prices, and let the next run check again."""
+    hold_day(target.isoformat(), why)
+    if cache is not None:
+        cache.forget(target)
+        cache.save()
+    fresh["skipped"] = f"{target} isn't published yet. {why} It stays blank and gets checked again on the next run."
+    return fresh
+
+
+def scan_one_day(args, bars: dict, names: dict, scan_day: dt.date, leave: dict, fresh: dict, n_tickers: int, cache,
+                 bars_fn, checked: bool, t0: float, older: bool = False) -> None:
+    """Scan `scan_day` from bars that already passed daycheck and publish it. `older` = filling in a past day."""
+    etfs = ALL_ETFS
+    # Drop symbols whose data stops earlier or has a hole, so nothing is scanned on an old or missing bar.
     pct, stale = bar_freshness(bars, scan_day)
     late = late_symbols(bars, stale)       # before they're removed: which of them trade enough to matter
-    for t in stale:
-        if t not in etfs:
-            bars.pop(t, None)
-    fresh.update({"scanDay": scan_day.isoformat(), "pct": pct, "dropped": len(stale), "droppedLiquid": late[:100]})
+    for t in {*stale, *leave}:
+        bars.pop(t, None)
+    fresh.update({"scanDay": scan_day.isoformat(), "pct": pct, "dropped": len(stale), "droppedLiquid": late[:100],
+                  "holes": leave})
     print(f"{pct}% of symbols have {scan_day} bars; left out {len(stale)} that stop earlier")
     if stale:
         rest = sorted(set(stale) - set(late))
         print(f"  left out, $10+ and $10M+ a day: {len(late)} ({' '.join(late) or 'none'})")
         print(f"  left out, smaller: {len(rest)} ({' '.join(rest[:300])}{' ...' if len(rest) > 300 else ''})")
+    if leave:
+        print(f"  left out, a missing or repeated day: {len(leave)} (" + "; ".join(f"{t} {w}" for t, w in list(leave.items())[:60]) + ")")
     etf_chg = etf_changes(bars)
     etf_bars = {sym: (bars.get(sym) if sym in names else bars.pop(sym, None)) for sym in etfs}
     print(f"bars for {len(bars)} symbols ({time.time() - t0:.0f}s)")
@@ -3236,15 +3368,20 @@ def run_scan(args):
     profiles = load_profiles()
     want = [s["ticker"] for s in cands if not s["etf"]]
     lookups: dict = {}
-    info = fetch_info(want, report=lookups)
+    info = {t: _info_memo[t] for t in want if t in _info_memo}
+    ask = [t for t in want if t not in info]
+    if ask:
+        info.update(fetch_info(ask, report=lookups))
     fetch_eps_per_share([s["ticker"] for s in cands if not s["etf"]
                          and (s["_on"] or "CWH" in s["badges"] or "FB" in s["badges"])], info)
+    _info_memo.update({t: i for t, i in info.items() if has_info(i)})
     fresh["infoPct"] = round(100 * sum(has_info(info.get(t)) for t in want) / len(want)) if want else 100
     fresh["info"] = lookups       # retries, why it stopped, and which stocks are on saved data
     merge_profiles(profiles, info, dt.date.today().isoformat())
-    extra = refresh_profiles(profiles, [u["ticker"] for u in uni], lambda ts: fetch_info(ts, background=True))
+    if not older:
+        extra = refresh_profiles(profiles, [u["ticker"] for u in uni], lambda ts: fetch_info(ts, background=True))
+        print(f"profiles: {len(profiles)} cached, {extra} refreshed this run")
     save_profiles(profiles)
-    print(f"profiles: {len(profiles)} cached, {extra} refreshed this run")
     removed: list[dict] = []
     stocks = cap_per_scan(weinstein_groups(apply_info(cands, info, as_of, etf_chg, profiles=profiles), uni, profiles),
                           removed=removed)
@@ -3255,9 +3392,10 @@ def run_scan(args):
     extend_hv(stocks, (dt.date.today() - dt.timedelta(days=int(365.25 * 5) + 20)).isoformat(), bars_fn)
     import options
     opts = options.load()
-    opt_tickers = sorted({u["ticker"] for u in uni} | {s["ticker"] for s in stocks})
-    fresh["options"] = options.update(opts, opt_tickers, dt.date.fromisoformat(as_of))
-    options.save(opts)
+    if not older:
+        opt_tickers = sorted({u["ticker"] for u in uni} | {s["ticker"] for s in stocks})
+        fresh["options"] = options.update(opts, opt_tickers, dt.date.fromisoformat(as_of))
+        options.save(opts)
     options.tag(stocks, opts)
     groups = compute_groups(uni, profiles, {s["ticker"] for s in stocks})
     kell_focus(stocks, groups)
@@ -3266,9 +3404,9 @@ def run_scan(args):
     if cache is not None:
         cache.note_hits([s["ticker"] for s in stocks], as_of)
         cache.save()
-    path = write_output(stocks, len(tickers), scanned, as_of, etf_chg, groups=groups, etfs=etf_tab, removed=removed)
-    print(f"wrote {path} in {time.time() - t0:.0f}s")
-    return days_left, fresh
+    path = write_output(stocks, n_tickers, scanned, as_of, etf_chg, groups=groups, etfs=etf_tab, removed=removed,
+                        checked=checked)
+    print(f"wrote {path if not older else f'data/history/{as_of}.json'} in {time.time() - t0:.0f}s")
 
 
 if __name__ == "__main__":

@@ -745,6 +745,7 @@ body.selon .toast{bottom:150px}
         <div class="psect">
           <h4>When it updates</h4>
           <p>The web version scans after the close, Monday to Friday. It waits until fresh prices are in, and if the first try doesn't finish it keeps retrying through the evening and into the next morning.</p>
+          <p><b>Missing prices:</b> if some stocks are missing prices, the day is still published and only those stocks are left off. If more than half are missing, or SPY or QQQ is, the whole day stays blank, marked "(waiting)" in the date box. Old prices are never used to fill a gap. Either way, every run checks again and adds what was missing.</p>
           <p>The top of the page shows when the scan finished (Eastern time), which day's close it used and how many stocks made the lists. A yellow or red note appears if the last scan failed, was skipped, or ran with missing data. Use the <b>date box</b> in the header to look back at earlier scans.</p>
         </div>
         <div class="psect">
@@ -1491,6 +1492,9 @@ async function getData(name){
   return window.MT_DATA[name];
 }
 
+/* Days whose prices aren't complete yet (data/pending.json). They stay blank until the scan's checks pass. */
+const pendingDates = () => Object.keys(state.pending || {}).sort().reverse();
+
 async function statusBanners(){
   const st = await getData("status").catch(() => null);
   state.status = st;
@@ -1499,7 +1503,11 @@ async function statusBanners(){
   let html = "";
   if(!st.ok) html += `<div class="banner err">Last scan failed (${esc(when)}): ${esc(st.message)}</div>`;
   const fr = st.freshness;
-  if(st.ok && fr && fr.skipped) html += `<div class="banner">No new scan (${esc(when)}): ${esc(fr.skipped)}</div>`;
+  const wait = pendingDates().filter(d => state.pending[d].partial == null);
+  const part = state.data && (state.pending || {})[state.data.asOf];
+  if(part && part.partial != null) html += `<div class="banner"><b>${part.partial}% of stocks have complete ${esc(state.data.asOf)} prices.</b> The other ${part.missing} are left off, not filled with old prices. They get added when their prices come in.</div>`;
+  if(wait.length) html += `<div class="banner"><b>Waiting for complete prices: ${wait.map(esc).join(", ")}.</b> ${wait.length > 1 ? "Those days stay blank" : "That day stays blank"} until every price check passes. ${esc(state.pending[wait[0]].why)} Last checked ${esc(new Date(state.pending[wait[0]].lastTry).toLocaleString([], {dateStyle:"medium", timeStyle:"short"}))}.${state.data && !state.data.waiting ? ` You're looking at the ${esc(state.data.asOf)} close.` : ""}</div>`;
+  else if(st.ok && fr && fr.skipped) html += `<div class="banner">No new scan (${esc(when)}): ${esc(fr.skipped)}</div>`;
   else if(st.ok && fr && fr.pct != null && fr.pct < 95)
     html += `<div class="banner">Only ${fr.pct}% of stocks had ${esc(fr.scanDay)} prices when this scan ran (${esc(fr.checkedAt)} ET). ${fr.dropped} stocks with older data were left out.</div>`;
   if(st.ok && fr && fr.infoPct != null && fr.infoPct < 80)
@@ -1512,8 +1520,10 @@ async function statusBanners(){
 async function init(){
   try{
     const idx = await getData("index").catch(() => ({dates:[]}));
-    const sel = $("#date");
-    sel.innerHTML = (idx.dates.length ? idx.dates : ["latest"]).map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+    state.pending = ((await getData("pending").catch(() => null)) || {}).days || {};
+    const sel = $("#date"), wait = pendingDates().filter(d => !idx.dates.includes(d));
+    const all = [...idx.dates, ...wait].sort().reverse();
+    sel.innerHTML = (all.length ? all : ["latest"]).map(d => `<option value="${esc(d)}">${esc(d)}${wait.includes(d) ? " (waiting)" : ""}</option>`).join("");
     sel.onchange = () => load(sel.value);
     await load("latest");
   }catch(e){
@@ -1523,7 +1533,10 @@ async function init(){
 }
 
 async function load(date){
-  const d = await getData(date === "latest" ? "latest" : `history/${date}`);
+  const blank = state.pending && state.pending[date] && ![...$("#date").options].some(x => x.value === date && x.textContent === date);
+  const d = blank ? {asOf:date, waiting:true, count:0, scanned:0, stocks:[], sectorEtfs:{}, prevDate:null, dropped:{}, tooQuiet:[],
+      scans:((state.data || {}).scans || []).map(c => ({...c, count:0}))}
+    : await getData(date === "latest" ? "latest" : `history/${date}`);
   d.scans ||= ["KQ","DB","PEG"].map(c => ({code:c, name:c}));
   d.groups ||= {coverage:0, sectors:[]};
   d.etfs ||= {indexes:[], sectors:[]};
@@ -1535,7 +1548,8 @@ async function load(date){
   const frTxt = fr0 && fr0.pct != null && fr0.scanDay === d.asOf ? ` · ${fr0.pct}% fresh at ${fr0.checkedAt} ET${fr0.waitedMin ? ` (waited ${fr0.waitedMin} min)` : ""}` : "";
   const ranAt = new Date(d.generated || NaN);   // when this scan finished, always shown in Eastern time
   const ranTxt = isNaN(ranAt) ? "" : `Scan completed ${ranAt.toLocaleString("en-US", {timeZone:"America/New_York", weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})} ET`;
-  $("#asof").innerHTML = (ranTxt ? `<b class="ran">${esc(ranTxt)}</b>` : "") + (ranTxt ? `<span class="sep"> · </span>` : "") + esc(`${d.asOf} close · ${d.count} stocks from ${d.scanned} liquid names${spy}${frTxt}`);
+  if(d.waiting) $("#asof").textContent = `${d.asOf}: no scan yet, waiting for complete prices`;
+  else $("#asof").innerHTML = (ranTxt ? `<b class="ran">${esc(ranTxt)}</b>` : "") + (ranTxt ? `<span class="sep"> · </span>` : "") + esc(`${d.asOf} close · ${d.count} stocks from ${d.scanned} liquid names${spy}${frTxt}`);
   $("#ranbar").textContent = ranTxt;
   $("#msg").innerHTML = banners + (d.demo ? `<div class="banner">Demo data: made-up tickers so you can preview the app. Real results appear after your first scan.</div>` : "");
   renderAll();
