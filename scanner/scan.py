@@ -2986,6 +2986,31 @@ def write_status(ok: bool, message: str, provider: str, token_days_left=None, fr
         "freshness": fresh,
         "health": health(),
     })
+    log_check(ok, message, fresh or {})
+
+
+def log_check(ok: bool, message: str, fresh: dict) -> None:
+    """One line per scanning run in data/check_log.txt, newest first. The page never shows it (Jeff, 2026-12-23)."""
+    h = health()
+    pend = _load("pending").get("days") or {}
+    blank = sorted({*(h.get("missed") or []), *(d for d, v in pend.items() if v.get("partial") is None)})
+    part = [f"{d} ({v['partial']}%)" for d, v in sorted(pend.items()) if v.get("partial") is not None]
+    good = ok and not blank and not part and not h.get("noInfo") and not fresh.get("skipped")
+    bits = [f"{_now_et():%Y-%m-%d %H:%M} ET", "OK   " if good else "CHECK", f"newest scan {h.get('newest', 'none')}"]
+    if fresh.get("scanDay"):
+        bits.append(f"{fresh['scanDay']} prices {fresh.get('pct')}%")
+    if fresh.get("infoPct") is not None:
+        bits.append(f"company data {fresh['infoPct']}%" + (f" ({h['noInfo']} still missing, {h['infoTries']} rechecks)" if h.get("noInfo") else ""))
+    bits.append("blank days: " + (", ".join(blank) or "none"))
+    if part:
+        bits.append("partial days: " + ", ".join(part))
+    if fresh.get("filled"):
+        bits.append("filled in: " + ", ".join(fresh["filled"]))
+    if not ok or fresh.get("skipped"):
+        bits.append(" ".join(str(message).split())[:200])
+    path = DATA / "check_log.txt"
+    old = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    path.write_text("\n".join([" | ".join(bits), *old][:400]) + "\n", encoding="utf-8")
 
 
 def health() -> dict:

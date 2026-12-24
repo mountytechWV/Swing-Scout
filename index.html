@@ -127,7 +127,6 @@ select:hover,input:hover{border-color:var(--border-strong)} select:focus,input:f
 @media(min-width:900px){ .regime span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} }
 .regime.bad{background:var(--bear-tint);color:var(--bear-text)} .regime.good{background:var(--bull-tint);color:var(--bull-text)}
 .regime svg{width:15px;height:15px;flex:none}
-.health{color:var(--text-secondary);font-size:12px;margin:8px 0 0} .health.bad{color:var(--warn-text)}
 .banner{background:var(--warn-tint);border:1px solid var(--warn-line);color:var(--warn-text);padding:7px 10px;border-radius:7px;margin:10px 0 0;font-size:12.5px}
 .err{background:var(--bear-tint);border-color:var(--bear-line);color:var(--bear-text)}
 
@@ -746,7 +745,7 @@ body.selon .toast{bottom:150px}
         <div class="psect">
           <h4>When it updates</h4>
           <p>The web version scans after the close, Monday to Friday. It waits until fresh prices are in, and if the first try doesn't finish it keeps retrying through the evening and into the next morning.</p>
-          <p><b>Data check:</b> the line at the top shows how complete the newest scan is: its prices, its company data, and whether any of the last 20 trading days is missing. A day that never got a scan is filled in on the next run. Company data Yahoo held back is asked for again on up to 4 later runs that night.</p>
+          <p><b>Missed days:</b> if no scan ran on a trading day, the next run scans that day using that day's own closing prices, never another day's. If those prices can't be found, the day stays blank.</p>
           <p><b>Missing prices:</b> if some stocks are missing prices, the day is still published and only those stocks are left off. If more than half are missing, or SPY or QQQ is, the whole day stays blank, marked "(waiting)" in the date box. Old prices are never used to fill a gap. Either way, every run checks again and adds what was missing.</p>
           <p>The top of the page shows when the scan finished (Eastern time), which day's close it used and how many stocks made the lists. A yellow or red note appears if the last scan failed, was skipped, or ran with missing data. Use the <b>date box</b> in the header to look back at earlier scans.</p>
         </div>
@@ -1523,20 +1522,6 @@ async function statusBanners(){
   return html;
 }
 
-/* One line under the date: are the newest scan's prices, company data and trading days all there? */
-function healthLine(){
-  const st = state.status || {}, he = st.health, fr = st.freshness || {};
-  if(!he || !he.newest) return "";
-  const bits = [], blank = pendingDates().filter(d => state.pending[d].partial == null);
-  let good = st.ok;
-  const add = (ok, t) => { bits.push(t); if(!ok) good = false; };
-  if(fr.pct != null && fr.scanDay === he.newest) add(fr.pct >= 95, `prices ${fr.pct}%`);
-  if(fr.infoPct != null) add(!he.noInfo, `company data ${fr.infoPct}%` + (he.noInfo ? ` (${he.noInfo} stocks missing${he.infoTries < 4 ? ", trying again" : ", stopped trying"})` : ""));
-  const gone = [...new Set([...blank, ...(he.missed || [])])];
-  add(!gone.length, gone.length ? `missing ${gone.sort().join(", ")}` : `no missing days in the last ${he.lookback} trading days`);
-  return `<div class="health ${good ? "ok" : "bad"}" title="Newest scan: ${esc(he.newest)}">${good ? "&#10003;" : "!"} <b>Data check:</b> ${esc(bits.join(" · "))}</div>`;
-}
-
 async function init(){
   try{
     const idx = await getData("index").catch(() => ({dates:[]}));
@@ -1571,7 +1556,7 @@ async function load(date){
   if(d.waiting) $("#asof").textContent = `${d.asOf}: no scan yet, waiting for complete prices`;
   else $("#asof").innerHTML = (ranTxt ? `<b class="ran">${esc(ranTxt)}</b>` : "") + (ranTxt ? `<span class="sep"> · </span>` : "") + esc(`${d.asOf} close · ${d.count} stocks from ${d.scanned} liquid names${spy}${frTxt}`);
   $("#ranbar").textContent = ranTxt;
-  $("#msg").innerHTML = healthLine() + banners + (d.demo ? `<div class="banner">Demo data: made-up tickers so you can preview the app. Real results appear after your first scan.</div>` : "");
+  $("#msg").innerHTML = banners + (d.demo ? `<div class="banner">Demo data: made-up tickers so you can preview the app. Real results appear after your first scan.</div>` : "");
   renderAll();
 }
 
