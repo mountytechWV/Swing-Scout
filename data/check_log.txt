@@ -1,0 +1,1 @@
+2026-12-24 15:13 ET | OK    | newest scan 2026-12-23 | 2026-12-23 prices 100% | company data 100% | second source: 418 fixed, 1 still off | splits corrected: AAOG, CBRG, CBSH, DFSC, EMBJ, LARK, NCT, RYDE, SPWR, TTMX, VABK, XNDX | blank days: none | filled in: 2026-12-14
