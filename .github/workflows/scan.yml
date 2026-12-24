@@ -85,13 +85,22 @@ jobs:
           key: bars-${{ github.run_id }}
 
       - name: Commit results
+        id: save
         if: ${{ !cancelled() && steps.gate.outputs.go == '1' }}   # also after a failed scan, so the page says so
         run: |
           git config user.name "swing-scout-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scanner/session.py --alert >> "$GITHUB_OUTPUT" || true      # a day still blank after the last evening try
           git add data
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Scan $(jq -r .asOf data/latest.json)"
           # If files were uploaded to the repo during the scan, pick those up first
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1
+
+      - name: A trading day is still blank
+        # Fails the run on purpose, once per blank day, so GitHub can email about it. The results are already saved.
+        if: ${{ !cancelled() && steps.save.outputs.alert == '1' }}
+        run: |
+          echo "::error::A trading day still has no scan. See the Commit results step or the page for the reason. It keeps being retried."
           exit 1

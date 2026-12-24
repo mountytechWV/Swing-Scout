@@ -111,6 +111,9 @@ The page shows a yellow banner when the Schwab login has 2 days or less left, an
 
 **Scheduling notes:** the task runs when you're logged in to Windows. If the PC is asleep at scan time it will try to wake it. If the PC was off, the scan runs as soon as you log in. You can change the time in Windows Task Scheduler (task name: MT Setup Scanner).
 
+## Days that never got a scan, and late company data
+Every run compares the saved scans with the trading calendar for the last 20 trading days. A day with no scan goes on the waiting list and is filled in from that day's prices (at most two a run). If Yahoo refused company data for some stocks, later runs that night ask for just those, up to 4 times, and rebuild the scan when any come in. On GitHub, the run is marked failed once for each day that is still blank after 10 PM ET.
+
 ## Past scans
 Past scans stay in the date list for one year, counted back from the newest scan (`history_keep_days` in `scanner/scan.py`). On GitHub each past date is saved once, as `.json`. The PC version also saves a `.js` copy, which the page needs when it's opened from disk.
 

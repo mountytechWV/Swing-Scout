@@ -1,7 +1,8 @@
 """Which trading day should the nightly scan cover, and does it still need to run?
 
 Standard library only, so the GitHub workflow can ask before installing anything:
-    python scanner/session.py        prints go=1 or go=0 (for $GITHUB_OUTPUT); the reason goes to the log
+    python scanner/session.py          prints go=1 or go=0 (for $GITHUB_OUTPUT); the reason goes to the log
+    python scanner/session.py --alert  prints alert=1 once for each day that is still blank after the evening tries
 """
 from __future__ import annotations
 
@@ -79,7 +80,55 @@ def _read(name: str) -> dict:
         return {}
 
 
-def scan_needed(target: dt.date, latest: dict, pending: dict) -> tuple[bool, str]:
+LOOKBACK = 20                 # trading days checked for a missing scan (the saved prices reach far enough back for these)
+ALERT_AT = 22                 # a day still blank from this hour ET (the last evening try) is worth an alert
+RECHECKS = 4                  # later runs that ask again for company data that never came, then it's left alone
+
+
+def missed_days(target: dt.date, saved: list[str]) -> list[str]:
+    """Trading days before `target` with no saved scan, oldest first: no run started, or every run crashed.
+    Only days after the first saved scan count, so a new install doesn't try to fill in the past."""
+    if not saved:
+        return []
+    have, first = set(saved), min(saved)
+    out, day, n = [], target, 0
+    while n < LOOKBACK:
+        day -= dt.timedelta(days=1)
+        if day.isoformat() <= first:
+            break
+        if is_session(day):
+            n += 1
+            if day.isoformat() not in have:
+                out.append(day.isoformat())
+    return out[::-1]
+
+
+def saved_dates() -> list[str]:
+    return [p.stem for p in (DATA / "history").glob("*.json")]
+
+
+def next_session(day: dt.date) -> dt.date:
+    day += dt.timedelta(days=1)
+    while not is_session(day):
+        day += dt.timedelta(days=1)
+    return day
+
+
+def recheck_due(target: dt.date, recheck: dict) -> bool:
+    """Company data is still missing for some of `target`'s stocks, and there are tries left."""
+    return bool(recheck.get("day") == target.isoformat() and recheck.get("missing") and recheck.get("tries", 0) < RECHECKS)
+
+
+def blank_alert(now: dt.datetime, pending: dict) -> list[str]:
+    """Days that were tried and are still blank after the last evening try, and haven't been reported yet."""
+    now = now.astimezone(ET)
+    return [d for d, v in sorted((pending.get("days") or {}).items())
+            if v.get("partial") is None and v.get("tries", 0) > 0 and not v.get("alerted")
+            and (d < now.date().isoformat() or now.hour >= ALERT_AT)]
+
+
+def scan_needed(target: dt.date, latest: dict, pending: dict, missed: list[str] = (),
+                recheck: dict | None = None) -> tuple[bool, str]:
     as_of = latest.get("asOf") or ""
     if latest.get("demo") or as_of < target.isoformat():
         return True, f"{target} hasn't been scanned yet (last scan: {as_of or 'none'})"
@@ -88,11 +137,30 @@ def scan_needed(target: dt.date, latest: dict, pending: dict) -> tuple[bool, str
     waiting = sorted(pending.get("days") or {})
     if waiting:
         return True, f"{', '.join(waiting)} still waiting for complete prices"
+    if missed:
+        return True, f"{', '.join(missed)} never got a scan, so it gets filled in"
+    if recheck_due(target, recheck or {}):
+        return True, f"company data is still missing for {len(recheck['missing'])} stocks"
     return False, f"{target} is already scanned"
 
 
 if __name__ == "__main__":
     now = dt.datetime.now(ET)
-    go, why = scan_needed(target_session(now), _read("latest.json"), _read("pending.json"))
+    if "--alert" in sys.argv:
+        pend = _read("pending.json")
+        blank = blank_alert(now, pend)
+        for d in blank:
+            pend["days"][d]["alerted"] = True      # one alert a day, not one for every overnight run
+            print(f"{d} is still blank: {pend['days'][d].get('why')}", file=sys.stderr)
+        if blank:
+            text = json.dumps(pend, separators=(",", ":"))
+            (DATA / "pending.json").write_text(text, encoding="utf-8")
+            (DATA / "pending.js").write_text(
+                f'window.MT_DATA=window.MT_DATA||{{}};window.MT_DATA["pending"]={text};\n', encoding="utf-8")
+        print(f"alert={int(bool(blank))}")
+        sys.exit()
+    target = target_session(now)
+    go, why = scan_needed(target, _read("latest.json"), _read("pending.json"), missed_days(target, saved_dates()),
+                          _read("recheck.json"))
     print(f"{now:%a %Y-%m-%d %H:%M} ET: {why}. {'Scanning.' if go else 'Nothing to do.'}", file=sys.stderr)
     print(f"go={int(go)}")

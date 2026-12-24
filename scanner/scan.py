@@ -517,7 +517,7 @@ def fetch_info(tickers: list[str], background: bool = False, report: dict | None
     if report is not None:
         report.update({"tries": tries, "stopped": quit_why, "blocked": len(left["blocked"]),
                        "error": len(left["error"]), "noData": len(left["no data"]),
-                       "missing": (left["blocked"] + left["error"])[:200]})
+                       "missing": (left["blocked"] + left["error"])[:200], "_left": left["blocked"] + left["error"]})
     return out
 
 
@@ -2874,6 +2874,8 @@ def hold_day(day: str, why: str) -> None:
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     old = days.get(day) or {}
     days[day] = {"why": why, "since": old.get("since") or now, "lastTry": now, "tries": old.get("tries", 0) + 1}
+    if old.get("alerted"):
+        days[day]["alerted"] = True
     save_data("pending", {"days": days})
     print(f"{day} stays blank (check {days[day]['tries']}): {why}", flush=True)
     if (DATA / "history" / f"{day}.json").exists() and not _load(f"history/{day}").get("pricesChecked"):
@@ -2884,6 +2886,20 @@ def hold_day(day: str, why: str) -> None:
         if left and _load("latest").get("asOf") == day:
             save_data("latest", _load(f"history/{left[0]}"))
         print(f"  took down the earlier {day} scan: it was made without the missing-day check", flush=True)
+
+
+def list_missed(target: dt.date) -> None:
+    """Put trading days that never got a scan (no run started, or every run crashed) on the waiting list."""
+    from session import missed_days
+    days = _load("pending").get("days") or {}
+    new = [d for d in missed_days(target, scan_dates()) if d not in days]
+    now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    for d in new:
+        days[d] = {"why": "No scan was saved for that day, so it gets filled in from that day's prices.",
+                   "since": now, "lastTry": now, "tries": 0}
+    if new:
+        save_data("pending", {"days": days})
+        print(f"no saved scan for {', '.join(new)}: on the list to be filled in", flush=True)
 
 
 def settle_day(day: str, pct: int, missing: int) -> None:
@@ -2928,6 +2944,7 @@ def write_output(stocks, universe_n, scanned_n, as_of, etf_chg, demo=False, cfg=
         "count": len(stocks), "sectorEtfs": etf_chg, "prevDate": changes["prevDate"], "dropped": changes["dropped"],
         "groups": groups or {"coverage": 0, "sectors": []}, "etfs": etfs or {"indexes": [], "sectors": []},
         "tooQuiet": removed or [],
+        "filledIn": as_of < (_load("latest").get("asOf") or "") and not demo,   # made later: company data is from "generated"
         "scans": [{"code": c, "name": n, "count": counts[c]} for c, n in SCANS],
         "config": cfg, "stocks": stocks,
     }
@@ -2967,7 +2984,24 @@ def write_status(ok: bool, message: str, provider: str, token_days_left=None, fr
         "ok": ok, "message": message, "provider": provider,
         "tokenDaysLeft": None if token_days_left is None else round(token_days_left, 1),
         "freshness": fresh,
+        "health": health(),
     })
+
+
+def health() -> dict:
+    """What the page needs to say whether every trading day is there, and to notice when no scan comes in at all."""
+    from session import ALERT_AT, ET, LOOKBACK, missed_days, next_session
+    dates = scan_dates()
+    if not dates:
+        return {}
+    newest = dt.date.fromisoformat(dates[0][:10])
+    missed = missed_days(newest, dates)
+    due = next_session(newest)
+    rc = _load("recheck")
+    return {"newest": dates[0], "missed": missed, "lookback": LOOKBACK,
+            "noInfo": len(rc.get("missing") or []) if rc.get("day") == dates[0] else 0, "infoTries": rc.get("tries", 0),
+            "nextDay": due.isoformat(),
+            "nextBy": dt.datetime.combine(due, dt.time(ALERT_AT + 1), ET).isoformat()}
 
 
 # --------------------------------------------------------------------------
@@ -3232,6 +3266,34 @@ def main() -> None:
 
 
 _info_memo: dict[str, dict] = {}    # company data already fetched this run (a filled-in day reuses it)
+_info_asked: set[str] = set()       # refused again in this run's recheck, so not worth asking a second time
+NIGHT_INFO = ROOT / "cache" / "night_info.json"    # the newest scan's company data, so a recheck only asks for the rest
+
+
+def recheck_info(target: dt.date) -> dict | None:
+    """Ask again for the company data the newest scan never got. Returns the lookup report if any came in (the day is
+    then rebuilt with it), else None. Gives up after session.RECHECKS runs, or once the next trading day is due."""
+    from session import RECHECKS
+    rc = _load("recheck")
+    print(f"company data recheck {rc.get('tries', 0) + 1} of {RECHECKS} for {target}: {len(rc['missing'])} stocks", flush=True)
+    report: dict = {}
+    got = {t: i for t, i in fetch_info(rc["missing"], report=report).items() if has_info(i)}
+    left = [t for t in report.pop("_left", []) if t not in got]
+    save_data("recheck", {**rc, "tries": rc.get("tries", 0) + 1, "missing": left})
+    if not got:
+        print("  nothing new came in, so the published scan stays as it is", flush=True)
+        return None
+    try:
+        night = json.loads(NIGHT_INFO.read_text(encoding="utf-8"))
+    except Exception:
+        night = {}
+    if night.get("day") != target.isoformat():
+        print("  the night's saved company data is gone, so every stock is asked again", flush=True)
+        night = {}
+    _info_memo.update(night.get("info") or {})
+    _info_memo.update(got)
+    _info_asked.update(left)
+    return report
 
 
 def run_scan(args):
@@ -3266,18 +3328,25 @@ def run_scan(args):
         bars_fn = barcache.cached_fetch(raw_fn, cache, target, start)
     if target:
         bars_fn = trim_after(bars_fn, target)
-    # Days still blank because their prices weren't complete, newest first
+    if target:
+        list_missed(target)
+    # Days still blank because their prices weren't complete or no scan ran, newest first
     waiting = sorted((d for d in (_load("pending").get("days") or {}) if target and d < target.isoformat()), reverse=True)
     listed = _load("pending").get("days") or {}
     latest = _load("latest")
     done = bool(target and args.wait_min and latest.get("asOf") == target.isoformat() and latest.get("pricesChecked"))
     if done and target.isoformat() in listed:     # published with some stocks missing: see if the rest came in
         waiting.insert(0, target.isoformat())
-    if done:      # an automatic run that's only here for the waiting days
+    from session import recheck_due
+    again = None
+    if done:      # an automatic run that's only here for the waiting days and missing company data
         print(f"{target} is already published; checking on {', '.join(waiting) or 'nothing'}")
         fresh = _load("status").get("freshness") or {}
         fresh.pop("skipped", None)
-        if not waiting:
+        # A day published without some stocks' prices gets a full redo below when they come in, so only recheck others
+        if recheck_due(target, _load("recheck")) and target.isoformat() not in waiting:
+            again = recheck_info(target)
+        if not waiting and again is None:
             return days_left, fresh
     else:
         fresh = wait_for_fresh(bars_fn, args.wait_until, day=target, wait_min=args.wait_min)
@@ -3311,6 +3380,13 @@ def run_scan(args):
             raise RuntimeError(problem + " Kept the last scan.")
         scan_one_day(args, dict(bars), names, day, leave, fresh, n_tickers, cache, bars_fn, checked=bool(target), t0=t0)
         settle_day(day.isoformat(), good, len(leave))
+    elif again is not None:
+        problem, leave, good = daycheck.check(bars, target)
+        if problem:
+            print(f"keeping the published {target} scan: {problem}")
+        else:
+            scan_one_day(args, dict(bars), names, target, leave, fresh, n_tickers, cache, bars_fn, checked=True, t0=t0,
+                         again=again)
     filled = []
     for d in waiting:
         day = dt.date.fromisoformat(d)
@@ -3346,8 +3422,9 @@ def _held(fresh: dict, target: dt.date, why: str, cache) -> dict:
 
 
 def scan_one_day(args, bars: dict, names: dict, scan_day: dt.date, leave: dict, fresh: dict, n_tickers: int, cache,
-                 bars_fn, checked: bool, t0: float, older: bool = False) -> None:
-    """Scan `scan_day` from bars that already passed daycheck and publish it. `older` = filling in a past day."""
+                 bars_fn, checked: bool, t0: float, older: bool = False, again: dict | None = None) -> None:
+    """Scan `scan_day` from bars that already passed daycheck and publish it. `older` = filling in a past day.
+    `again` = the lookup report when the newest day is rebuilt with company data that came in late."""
     etfs = ALL_ETFS
     # Drop symbols whose data stops earlier or has a hole, so nothing is scanned on an old or missing bar.
     pct, stale = bar_freshness(bars, scan_day)
@@ -3375,16 +3452,23 @@ def scan_one_day(args, bars: dict, names: dict, scan_day: dt.date, leave: dict, 
     want = [s["ticker"] for s in cands if not s["etf"]]
     lookups: dict = {}
     info = {t: _info_memo[t] for t in want if t in _info_memo}
-    ask = [t for t in want if t not in info]
+    ask = [t for t in want if t not in info and t not in _info_asked]
     if ask:
         info.update(fetch_info(ask, report=lookups))
     fetch_eps_per_share([s["ticker"] for s in cands if not s["etf"]
                          and (s["_on"] or "CWH" in s["badges"] or "FB" in s["badges"])], info)
     _info_memo.update({t: i for t, i in info.items() if has_info(i)})
     fresh["infoPct"] = round(100 * sum(has_info(info.get(t)) for t in want) / len(want)) if want else 100
-    fresh["info"] = lookups       # retries, why it stopped, and which stocks are on saved data
+    left = lookups.pop("_left", [])
+    fresh["info"] = lookups or again or {}     # retries, why it stopped, and which stocks are on saved data
+    if scan_day.isoformat() >= (_load("latest").get("asOf") or ""):      # the newest scan: later runs ask for the rest
+        if again is None:
+            save_data("recheck", {"day": scan_day.isoformat(), "tries": 0, "missing": left})
+        NIGHT_INFO.parent.mkdir(exist_ok=True)
+        NIGHT_INFO.write_text(json.dumps({"day": scan_day.isoformat(), "info": {t: i for t, i in info.items() if has_info(i)}}),
+                              encoding="utf-8")
     merge_profiles(profiles, info, dt.date.today().isoformat())
-    if not older:
+    if not older and again is None:
         extra = refresh_profiles(profiles, [u["ticker"] for u in uni], lambda ts: fetch_info(ts, background=True))
         print(f"profiles: {len(profiles)} cached, {extra} refreshed this run")
     save_profiles(profiles)
@@ -3398,7 +3482,7 @@ def scan_one_day(args, bars: dict, names: dict, scan_day: dt.date, leave: dict, 
     extend_hv(stocks, (dt.date.today() - dt.timedelta(days=int(365.25 * 5) + 20)).isoformat(), bars_fn)
     import options
     opts = options.load()
-    if not older:
+    if not older and again is None:
         opt_tickers = sorted({u["ticker"] for u in uni} | {s["ticker"] for s in stocks})
         fresh["options"] = options.update(opts, opt_tickers, dt.date.fromisoformat(as_of))
         options.save(opts)
