@@ -45,6 +45,7 @@ import datetime as dt
 import io
 import json
 import logging
+import os
 import re
 import sys
 import threading
@@ -80,7 +81,7 @@ CFG = {
     "min_bars_loose": 91,         # Qullamaggie / Stockbee rows: enough for TI65 + its 25-day youth check
     "history_days": 480,          # ~330 bars: Minervini's 5-month Trend Template needs 200 + 105
     "per_scan_max": 60,           # max stocks per column
-    "history_keep": 120,          # daily files kept in data/history
+    "history_keep_days": 366,     # past scans kept in data/history: one year, counted back from the newest
 
     # ---- Qullamaggie (spec: qullamaggie.md). Uses his own 10 EMA (Jeff, 2026-12-14). ----
     # Universe: no market cap floor, $10M/day (his rules); $10 price floor is JEFF OVERRIDE (2026-12-15)
@@ -2936,21 +2937,26 @@ def write_output(stocks, universe_n, scanned_n, as_of, etf_chg, demo=False, cfg=
     if demo or newest.get("demo") or as_of >= (newest.get("asOf") or ""):    # a filled-in older day never becomes "latest"
         save_data("latest", payload)
     save_data(f"history/{as_of}", payload)
-    files = sorted(hist.glob("*.json"), reverse=True)
-    for old in files[cfg["history_keep"]:]:
-        old.unlink()
-        old.with_suffix(".js").unlink(missing_ok=True)
-    save_data("index", {"dates": [p.stem for p in files[: cfg["history_keep"]]]})
+    dates = scan_dates()
+    cutoff = (dt.date.fromisoformat(dates[0][:10]) - dt.timedelta(days=cfg["history_keep_days"])).isoformat()
+    for old in [d for d in dates if d < cutoff]:
+        for ext in ("json", "js"):
+            (hist / f"{old}.{ext}").unlink(missing_ok=True)
+    save_data("index", {"dates": [d for d in dates if d >= cutoff]})
     return DATA / "latest.json"
 
 
 def save_data(name: str, obj) -> None:
     """Write data/<name>.json (for a web server) and data/<name>.js (so index.html
-    also works when opened straight from disk, with no server at all)."""
+    also works when opened straight from disk, with no server at all).
+    On GitHub, past dates are saved as .json only: the website never reads their .js copies."""
     text = json.dumps(obj, separators=(",", ":"))
     path = DATA / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    if name.startswith("history/") and os.environ.get("GITHUB_ACTIONS"):
+        path.with_suffix(".js").unlink(missing_ok=True)
+        return
     path.with_suffix(".js").write_text(
         f"window.MT_DATA=window.MT_DATA||{{}};window.MT_DATA[{json.dumps(name)}]={text};\n", encoding="utf-8")
 

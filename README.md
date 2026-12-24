@@ -111,6 +111,9 @@ The page shows a yellow banner when the Schwab login has 2 days or less left, an
 
 **Scheduling notes:** the task runs when you're logged in to Windows. If the PC is asleep at scan time it will try to wake it. If the PC was off, the scan runs as soon as you log in. You can change the time in Windows Task Scheduler (task name: MT Setup Scanner).
 
+## Past scans
+Past scans stay in the date list for one year, counted back from the newest scan (`history_keep_days` in `scanner/scan.py`). On GitHub each past date is saved once, as `.json`. The PC version also saves a `.js` copy, which the page needs when it's opened from disk.
+
 ## Saved price history
 Each scan keeps about 14 months of daily prices in a `cache` folder (on GitHub, in the Actions cache), so a normal night only downloads the last couple of weeks for each symbol. A stock whose older prices change (a split) gets its full history again, and every symbol gets a full re-download about once a month, spread across nights. If the saved history is missing, the scan downloads everything and rebuilds it. Run with `--no-cache` to ignore it.
 
