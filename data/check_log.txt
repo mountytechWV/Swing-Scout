@@ -1,2 +1,3 @@
+2026-12-24 21:30 ET | OK    | newest scan 2026-12-24 | 2026-12-24 prices 96% | company data 100% | second source: 1 fixed, 207 still off | splits corrected: CBSH, DFSC, EMBJ, FER, LARK, NCT, RYDE, SPWR, TTMX, VABK | blank days: none
 2026-12-24 18:21 ET | OK    | newest scan 2026-12-24 | 2026-12-24 prices 95% | company data 100% | splits corrected: CBSH, DFSC, EMBJ, FER, LARK, NCT, RYDE, SPWR, TTMX, VABK | blank days: none
 2026-12-24 15:21 ET | OK    | newest scan 2026-12-23 | 2026-12-23 prices 100% | company data 100% | second source: 418 fixed, 1 still off | splits corrected: CBSH, DFSC, EMBJ, LARK, NCT, RYDE, SPWR, TTMX, VABK | blank days: none | filled in: 2026-12-14
