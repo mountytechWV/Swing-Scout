@@ -3414,6 +3414,12 @@ def run_scan(args):
         compared, suspects = crosscheck.refresh_day(bars, market, target, download_bars, cache, keep_from=before)
     if cache is not None:
         cache.save()
+    if market:
+        rebuild = crosscheck.finish(target, compared, suspects)
+        fresh["compared"] = {"day": target.isoformat(), "fixed": compared, "stillOff": len(suspects)}
+        if not rebuild and fresh.get("info") is again and not waiting:
+            print("  nothing changed, so the published scan stays as it is")
+            return days_left, fresh
     if target and crosscheck.key() and args.provider == "yahoo":
         fresh.pop("splitsFixed", None)
         try:
@@ -3441,8 +3447,7 @@ def run_scan(args):
             scan_one_day(args, dict(bars), names, target, leave, fresh, n_tickers, cache, bars_fn, checked=True, t0=t0,
                          again=again, suspects=suspects)
             if market:
-                crosscheck.save_state(day=target.isoformat(), done=True, fixed=compared, stillOff=sorted(suspects))
-                fresh["compared"] = {"day": target.isoformat(), "fixed": compared, "stillOff": len(suspects)}
+                crosscheck.close(target)
     filled = []
     for d in waiting:
         day = dt.date.fromisoformat(d)
@@ -3468,8 +3473,7 @@ def run_scan(args):
 
 
 def _second_source(target: dt.date) -> dict | None:
-    """Massive's prices for the published day, or None if they aren't out yet. Counts the try first, so a comparison
-    that crashes can't repeat all night."""
+    """Massive's prices for the published day, or None if they aren't out yet."""
     import crosscheck
     try:
         market = crosscheck.market_day(target.isoformat())
@@ -3478,9 +3482,7 @@ def _second_source(target: dt.date) -> dict | None:
         return None
     if len(market) < crosscheck.MIN_ROWS:
         return None
-    st = crosscheck._read(crosscheck.STATE)
-    crosscheck.save_state(day=target.isoformat(), done=False,
-                          tries=(st.get("tries", 0) if st.get("day") == target.isoformat() else 0) + 1)
+    crosscheck.begin(target)
     return market
 
 

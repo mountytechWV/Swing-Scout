@@ -4,9 +4,10 @@ Massive's prices are only compared, never published. What it's used for:
   1. Splits and stock dividends Yahoo never applied (CBSH, 2026-12-01: 5%). Every scan: prices from before the split
      are brought in line, going by Massive's split list and the real closing price of the day before it.
   2. Opens, highs, lows, closes and volume. Yahoo's evening numbers can be off (TVTX, 2026-12-23) and are usually right
-     by the next day. Massive's free plan only gives a day after it's over, so a later run compares the published day,
-     downloads the stocks that differ from Yahoo again, and rebuilds the scan. If Yahoo is still off for a stock, it
-     keeps only the badges that hold up on both sets of prices.
+     by the next day. From midnight ET on (Jeff, 2026-12-26: later than the evening, ideally done by 5 AM), a run
+     compares the published day, downloads the stocks that differ from Yahoo again, and rebuilds the scan. If many are
+     still off, Yahoo hasn't caught up yet, so later runs try again. If Yahoo stays off for a stock, it keeps only the
+     badges that hold up on both sets of prices.
 
 Without MASSIVE_API_KEY (the PC version) all of this is skipped. The key is sent in a header, never in an address,
 so it can't end up in a log.
@@ -29,7 +30,9 @@ STATE = ROOT / "data" / "crosscheck.json"       # {"day", "tries", "done", ...} 
 CLOSES = ROOT / "cache" / "split_closes.json"   # real closing prices before each split; they never change
 HOST = "https://api.massive.com"
 GAP_SEC = 13            # 5 calls a minute
-TRIES = 3               # comparisons that crash or fail are tried this many times for one day
+TRIES = 4               # comparisons for one day at most, counting ones that crashed
+SPACING_MIN = 90        # minutes between tries, so two runs close together don't use them up
+SETTLED = 20            # this many stocks or fewer still off = Yahoo has caught up
 MIN_ROWS = 5000         # fewer stocks than this isn't the whole market
 SPLIT_DAYS_PER_RUN = 20 # days of real closes fetched per run (about 4 minutes); the rest wait for the next run
 # Worth downloading again / still wrong after that (open, high, low, close as a share of the price; volume as a share)
@@ -89,12 +92,57 @@ def save_state(**kw) -> None:
     STATE.write_text(json.dumps(kw, separators=(",", ":")), encoding="utf-8")
 
 
-def due(target: dt.date, latest: dict) -> bool:
-    """The newest published scan hasn't been compared with Massive yet, and there are tries left."""
-    if not key() or latest.get("demo") or latest.get("asOf") != target.isoformat():
+def due(target: dt.date, latest: dict, now: dt.datetime | None = None) -> bool:
+    """The newest published scan should be compared with Massive now: it's past midnight ET after that day, Yahoo hadn't
+    caught up at the last try, there are tries left, and the last one wasn't just now."""
+    from session import ET
+    now = (now or dt.datetime.now(ET)).astimezone(ET)
+    if not key() or latest.get("demo") or latest.get("asOf") != target.isoformat() or now.date() <= target:
         return False
     st = _read(STATE)
-    return st.get("day") != target.isoformat() or (not st.get("done") and st.get("tries", 0) < TRIES)
+    if st.get("day") != target.isoformat():
+        return True
+    if st.get("done") or st.get("tries", 0) >= TRIES:
+        return False
+    last = st.get("lastTry")
+    return not last or now - dt.datetime.fromisoformat(last) >= dt.timedelta(minutes=SPACING_MIN)
+
+
+def begin(target: dt.date) -> None:
+    """Count a try before it starts, so a comparison that crashes can't repeat all night."""
+    st = _read(STATE)
+    if st.get("day") != target.isoformat():
+        st = {"day": target.isoformat(), "tries": 0, "history": []}
+    st.update(done=False, tries=st.get("tries", 0) + 1,
+              lastTry=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+    save_state(**st)
+
+
+def finish(target: dt.date, fixed: int, still_off) -> bool:
+    """Save what a comparison found. True when the published scan needs rebuilding: always the first time, later only
+    when the new download changed something, or an earlier rebuild never finished."""
+    from session import ET
+    st = _read(STATE)
+    st["history"] = [*(st.get("history") or []),
+                     {"at": f"{dt.datetime.now(ET):%m-%d %H:%M} ET", "fixed": fixed, "stillOff": len(still_off)}]
+    st.update(fixed=fixed, stillOff=sorted(still_off), published=bool(st.get("published")) and not fixed)
+    save_state(**st)
+    if not st["published"]:
+        return True
+    close(target)
+    return False
+
+
+def close(target: dt.date) -> None:
+    """The published scan now has what this comparison found. Done for good if Yahoo has caught up."""
+    st = _read(STATE)
+    if st.get("day") != target.isoformat():
+        return
+    n, left = len(st.get("stillOff") or []), TRIES - st.get("tries", 0)
+    st.update(published=True, done=n <= SETTLED)
+    save_state(**st)
+    print(f"second source: {n} stocks still off. " + ("Yahoo has caught up, so that's it for this day." if st["done"] else
+          f"Yahoo hasn't caught up yet; {left} more tries." if left > 0 else "No tries left for this day."), flush=True)
 
 
 # ---------------------------------------------------------------- prices of the scanned day
