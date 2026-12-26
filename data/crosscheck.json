@@ -1,1 +1,1 @@
-{"day":"2026-12-24","tries":0,"done":false,"published":true,"history":[{"at":"12-24 21:24 ET","fixed":1,"stillOff":207}]}
+{"day":"2026-12-24","tries":1,"done":true,"published":true,"history":[{"at":"12-24 21:24 ET","fixed":1,"stillOff":207},{"at":"12-26 16:47 ET","fixed":495,"stillOff":0}],"lastTry":"2026-12-26T21:46:46+00:00","fixed":495,"stillOff":[]}
