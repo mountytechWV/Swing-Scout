@@ -127,6 +127,7 @@ select:hover,input:hover{border-color:var(--border-strong)} select:focus,input:f
 @media(min-width:900px){ .regime span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} }
 .regime.bad{background:var(--bear-tint);color:var(--bear-text)} .regime.good{background:var(--bull-tint);color:var(--bull-text)}
 .regime svg{width:15px;height:15px;flex:none}
+.cnote{flex-basis:100%;width:100%;font-size:11.5px;font-weight:400;color:var(--text-secondary);text-transform:none;letter-spacing:0}
 .banner{background:var(--warn-tint);border:1px solid var(--warn-line);color:var(--warn-text);padding:7px 10px;border-radius:7px;margin:10px 0 0;font-size:12.5px}
 .err{background:var(--bear-tint);border-color:var(--bear-line);color:var(--bear-text)}
 
@@ -766,7 +767,7 @@ body.selon .toast{bottom:150px}
             <dt>Board or Table</dt><dd><b>Board</b> shows one card per scan. <b>Table</b> shows one row per stock with extra numbers to sort on. On the board, <b>Columns: grid</b> wraps the cards and <b>side by side</b> scrolls them sideways (use &#9664; &#9654; or the arrow keys).</dd>
             <dt>Category chips</dt><dd><b>All badges, Momentum, Bases &amp; Patterns, RS &amp; Leadership, Short / Risk</b> choose which tables show.</dd>
             <dt>Pick badges</dt><dd>Choose one or more badges to keep only the stocks that have <b>all</b> of them, for example MM plus RSNH.</dd>
-            <dt>Filters</dt><dd>Minimum RS, minimum dollar volume, Weinstein stage and a ticker search. <b>More filters</b> adds price, market cap, ADR, sector, theme, industry, group strength, the 20 EMA, 50-day and 200-day, distance from the high, 1-month change, today's move (gap up 4%+, or not chasing: up less than 1 ADR today), relative volume, <b>card score</b> (≥ 90, 80 or 70 for longs; ≤ 80, 70 or 60 for shorts, whose boards list the weakest scores first; Kell Focus 12 uses its Focus score), how many scans, short interest, float, IPO date, latest-quarter EPS and sales growth, RS rising and new today. <b>Earnings &amp; options</b>: hide stocks reporting within 3, 5 or 10 days (or show only those reporting within 5), and pick any mix of Has options / No options / Unknown. Options come from Yahoo; unknown stocks are retried every night, and every answer is rechecked on the first trading Friday of each month. The Unknown toggle only shows when some stocks on that date haven't been checked.</dd>
+            <dt>Filters</dt><dd>Minimum RS, minimum dollar volume, Weinstein stage and a ticker search. <b>More filters</b> adds price, market cap, ADR, sector, theme, industry, group strength, the 20 EMA, 50-day and 200-day, distance from the high, 1-month change, today's move (gap up 4%+, or not chasing: up less than 1 ADR today), relative volume, <b>card score</b> (≥ 90, 80 or 70 for longs; ≤ 80, 70 or 60 for shorts, whose boards list the weakest scores first; Kell-Style Focus 12 uses its Focus score), how many scans, short interest, float, IPO date, latest-quarter EPS and sales growth, RS rising and new today. <b>Earnings &amp; options</b>: hide stocks reporting within 3, 5 or 10 days (or show only those reporting within 5), and pick any mix of Has options / No options / Unknown. Options come from Yahoo; unknown stocks are retried every night, and every answer is rechecked on the first trading Friday of each month. The Unknown toggle only shows when some stocks on that date haven't been checked.</dd>
             <dt>Arrange</dt><dd>Move the tables into the order you like with the arrows (on a computer you can also drag a table by its header). One order is used everywhere.</dd>
             <dt>Badges and Settings buttons</dt><dd>The <b>Badges</b> button in the header opens the badge guide straight away (the same guide as Help &rarr; Badges). The <b>&#9776; Menu</b> button opens this panel: Settings, Help, Install and About. The link to all MountyTech apps is at the top of About.</dd>
             <dt>Each table</dt><dd>Lists up to 60 stocks. Its badge sits in front of the name; click it for what the scan looks for. At the bottom it lists what dropped off since the previous scan.</dd>
@@ -850,7 +851,7 @@ body.selon .toast{bottom:150px}
                 <li><b>20%</b> tightness: the 5-day ATR compared with the 20-day ATR. A ratio of 0.25 or less scores 100, 1.25 or more scores 0.</li>
               </ul>
               On short lists it reads as "how strong the stock is", not how good the short is, so the Short setups tables list the lowest scores (weakest stocks) first.</dd>
-            <dt>Kell Focus score</dt><dd>Ranks Kell buy setups that also have a Setup score of 60+: 30% RS rank, 20% industry group score, 15% tightness, 15% closeness to the trigger, 20% Setup score. Earnings within 5 days takes 30 points off. The top 12 make Focus 12.</dd>
+            <dt>Kell-Style Focus score</dt><dd>Ranks Kell buy setups that also have a Setup score of 60+: 30% RS rank, 20% industry group score, 15% tightness, 15% closeness to the trigger, 20% Setup score. Earnings within 5 days takes 30 points off. The top 12 make Kell-Style Focus 12. This is our ranking, not Oliver Kell's watchlist.</dd>
           </dl>
         </div>
         <div class="psect">
@@ -1119,7 +1120,7 @@ const BADGE_INFO = {
         "Still above the gap-day low.",
         "Checked against earnings dates: solid = earnings confirmed, dashed = unconfirmed, GAP = not an earnings gap."],
         states:"Filled = gapped today."},
-  KFOCUS:{name:"Kell Focus 12", short:"The 12 best Kell buy setups today, ranked", how:[
+  KFOCUS:{name:"Kell-Style Focus 12", short:"The 12 best Kell-style buy setups today. Our ranking, not Oliver Kell's watchlist", how:[
         "Starts from every Kell buy setup (Wedge Pop, EMA Crossback, Base n' Break).",
         "Only stocks with a setup score of 60+ qualify.",
         "Focus score = RS rank 30% + industry group score from the Groups tab 20% + setup score 20% + tightness 15% + closeness to the entry 15%.",
@@ -1297,7 +1298,7 @@ const BADGE_WHAT = {
   CWH: "O'Neil's best-known base: a rounded, U-shaped correction that recovers near its old high, followed by a small, quiet pullback (the handle). The buy is the break above the handle's high on strong volume.",
   FB: "O'Neil's Flat Base: a stock that has already moved up rests sideways in a tight range for at least five weeks. It often forms after a breakout from a deeper base.",
   PEG: "Power Earnings Gap: a big gap up on earnings with heavy volume that the stock keeps holding. A sign institutions are buying after the news (a Gil Morales and Chris Kacher term from the O'Neil school, not one of O'Neil's own rules).",
-  KFOCUS: "A short list in the spirit of how Kell actually trades: a handful of the strongest names, not dozens. It takes every Kell buy setup and keeps the best 12, favoring top RS stocks in strong industry groups that are tight and close to their trigger.",
+  KFOCUS: "Swing Scout's own ranking, not Oliver Kell's watchlist. His real list can be different. It's a short list in the spirit of how he trades: a handful of the strongest names, not dozens. It takes every Kell buy setup and keeps the best 12, favoring top RS stocks in strong industry groups that are tight and close to their trigger.",
   "KELL:WP": "Oliver Kell's Wedge Pop: after drifting below its moving averages, the stock pops back above the 10 and 20 EMA on strong volume. It's often the first buy point of a new uptrend in his Cycle of Price Action.",
   "KELL:EC": "Oliver Kell's EMA Crossback: in an uptrend, the stock pulls back quietly to its rising 10 EMA and holds. A lower-risk add or entry point in an existing trend.",
   "KELL:BB": "Oliver Kell's Base n' Break: the stock pauses in a base during its uptrend, then breaks out of it on volume. A continuation buy.",
@@ -1335,14 +1336,14 @@ const NUMBER_INFO = [
   ["ER", "Earnings in this many calendar days."],
   ["SI · DTC", "Short interest as % of float, and days to cover (shown on short-side lists)."],
   ["NEW", "New to this scan since the previous scan. Each column lists what dropped off at the bottom."],
-  ["Removed: too quiet", "Stocks and ETFs whose normal ADR (average daily high minus low, % of the close) is under 1% over the last 5 days, with 10 and 20 days as a backup. They're left out of every scan, the Top Watchlist and Kell Focus. Most are agreed buyouts, stuck just under the offer price. A stock that moved 3%+ that day is kept."],
+  ["Removed: too quiet", "Stocks and ETFs whose normal ADR (average daily high minus low, % of the close) is under 1% over the last 5 days, with 10 and 20 days as a backup. They're left out of every scan, the Top Watchlist and Kell-Style Focus. Most are agreed buyouts, stuck just under the offer price. A stock that moved 3%+ that day is kept."],
 ];
 const EXTRA_INFO = {
   "X:SCORE":{name:"Setup score", short:"1–99: how good the long setup looks right now", what:"A quick ranking of every stock in the scans, built for long setups. Higher means a stronger stock that's tight and close to its buy point.", how:[
     "RS rank (1–99), weighted 45%.",
     "How close price is to the setup's pivot, in ADRs, weighted 35%. Within 0 ADRs scores 100, 3+ ADRs away scores 0.",
     "Volatility tightening (5-day average range vs. 20-day), weighted 20%."],
-    states:"90+ bright green, 80–89 teal, 70–79 amber, 50–69 slate, under 50 red. On short lists it reads as \"how strong the stock is\", not \"how good the short is\", so the Short setups tables list the lowest scores first. In the Kell Focus 12 column the box shows the Focus score instead."},
+    states:"90+ bright green, 80–89 teal, 70–79 amber, 50–69 slate, under 50 red. On short lists it reads as \"how strong the stock is\", not \"how good the short is\", so the Short setups tables list the lowest scores first. In the Kell-Style Focus 12 column the box shows the Focus score instead."},
   "X:RS":{name:"RS rank", short:"1–99 vs. every liquid stock", what:"Relative strength rank, in the style of IBD's RS Rating: how the stock has performed against every other liquid stock over the past year, with the most weight on the last 3 months.", how:[
     "Return over the last 3 months weighted 40%, then 6, 9 and 12 months at 20% each.",
     "Ranked against all liquid stocks in the scan (1 = weakest, 99 = strongest).",
@@ -1395,7 +1396,7 @@ const TRADERS = [
   {id:"kq", name:"Qullamaggie", codes:["KQ","EP","PSHORT"], blurb:"Kristjan Kullamägi, using his universe ($10M+ a day, no market cap floor) with your $10 floor: breakouts from tight flags after big moves (top 7% momentum, 5%+ ADR), Episodic Pivots on big news or earnings gaps, and Parabolic Shorts. The Market tab shows his Nasdaq 10/20 breakout filter."},
   {id:"mm", name:"Minervini", codes:["MM","VCP","PP"], blurb:"Mark Minervini, aligned to his spec on his own 50/150/200-day averages and his universe ($12+, 100k+ shares a day, no market cap floor): the Trend Template (filled = the 200-day has risen 5 months, his main list), Volatility Contraction Patterns and Power Plays. Breakouts need above-average volume and stay listed 3 sessions while they hold within 5% of the pivot."},
   {id:"on", name:"O'Neil / IBD", codes:["ON","CWH","FB"], blurb:"William O'Neil, aligned to his spec on his 10-week line (50-day): CAN SLIM stock filter plus Cup with Handle and Flat Base patterns in RS 80+ stocks within 15% of their high ($15 Nasdaq / $20 NYSE, $10M+ a day, $1B+). Bases that also pass CAN SLIM are tagged and listed first. Market direction (Follow-Through Days, distribution) is on the Market tab."},
-  {id:"kell", name:"Oliver Kell", codes:["KFOCUS","KELL","KRE","KSHORT","KWARN","SNORT"], blurb:"Oliver Kell's Cycle of Price Action on his own 10/20 EMA and 50/200-day. Focus 12 is the short list to actually watch. Buy setups and warnings: $20+ (his \"very rarely under $20\"), $50M+ a day, 1M+ shares, above the 200-day and 20-week EMA; buy setups also need RS 85+. Short setups follow his down cycle (Wedge Drop, then an EMA Crossback and Base n' Break under the falling EMAs). Bull Snort is his $20+ discovery scan. His QQQ checks are on the Market tab."},
+  {id:"kell", name:"Oliver Kell", codes:["KFOCUS","KELL","KRE","KSHORT","KWARN","SNORT"], blurb:"Oliver Kell's Cycle of Price Action on his own 10/20 EMA and 50/200-day. Kell-Style Focus 12 is the short list to actually watch (our ranking, not his watchlist). Buy setups and warnings: $20+ (his \"very rarely under $20\"), $50M+ a day, 1M+ shares, above the 200-day and 20-week EMA; buy setups also need RS 85+. Short setups follow his down cycle (Wedge Drop, then an EMA Crossback and Base n' Break under the falling EMAs). Bull Snort is his $20+ discovery scan. His QQQ checks are on the Market tab."},
   {id:"sb", name:"Stockbee", codes:["SB4","SBA","SB9","SBW","SBS"], blurb:"Pradeep Bonde's momentum burst scans on his universe ($10+, no market cap floor, ETFs included). Momentum burst and 9M lists show only setups that pass his quality checks; Anticipation is for next-morning breakouts; the 20% weekly list is his study list. SB Breakdowns are his short scans: 4% and $ breakdowns, big-volume gap downs and bearish anticipation."},
   {id:"wein", name:"Stan Weinstein", codes:["W2B","W4B"], blurb:"Stan Weinstein's Stage Analysis on his own 50/150/200-day averages, aligned to his spec: Stage 2A breakouts out of a Stage 1 base (longs), and Stage 4 breakdowns out of a Stage 3 top plus failing rallies back to a falling average (shorts), only in groups that fit. No market cap floor."},
 ];
@@ -1563,7 +1564,7 @@ async function load(date){
 /* ---------- Shared row rendering ---------- */
 /* "Other badges: Hide" (Pick badges, or a custom board): a card shows only the picked badges, down to the phase.
    Every badge is still calculated; the rest sit behind a faded "+N" hint that opens the full list. The table
-   header keeps its own badges, and the KF rank chip stays on Kell Focus 12 rows. */
+   header keeps its own badges, and the KF rank chip stays on Kell-Style Focus 12 rows. */
 function visKeys(skip){
   if(!skip) return null;   /* Watchlist tab rows: not part of the scan filters */
   const b = skip.startsWith("BRD:") ? boardOf(skip) : skip === "TBL" ? curBoard() : null;   /* TBL = table view */
@@ -1667,7 +1668,7 @@ function detailParts(s){
   if(b.FB){ const x = b.FB, t = onTags(x);
     line("FB", x.state==="breakout"?(x.lowVol?"Flat Base breakout, low volume":"Flat Base breakout"):"Flat Base", `${fmt(x.weeks,1)} weeks, ${fmt(x.range,1)}% deep after a +${fmt(x.priorAdv,0)}% advance, pivot $${fmt(x.pivot)} (${sign(x.distPct)})${x.state==="breakout"?`, ${fmt(x.rv,1)}x volume`:""}${t.length?". "+t.join(", "):""}`); }
   if(b.KFOCUS){ const f = b.KFOCUS;
-    line("KFOCUS", `Kell Focus #${f.rank}`, `focus score ${f.focus} (group ${f.group}, ${f.prox}% to trigger${f.trigger?` $${fmt(f.trigger)}`:""})${f.erSoon?". Earnings within 5 days, ranked lower":""}`); }
+    line("KFOCUS", `Kell-Style Focus #${f.rank}`, `focus score ${f.focus} (group ${f.group}, ${f.prox}% to trigger${f.trigger?` $${fmt(f.trigger)}`:""})${f.erSoon?". Earnings within 5 days, ranked lower":""}`); }
   if(b.KELL){ const k = b.KELL;
     if(k.phase==="WP") line("KELL", "Wedge Pop", `first push back above the 10/20 EMA out of a tight wedge on ${fmt(k.rv,1)}x volume, after ${k.barsBelow} of 10 closes below the 20 EMA${k.above200===false?". Below the 200-day (allowed because QQQ is below its own)":""}`);
     if(k.phase==="EC") line("KELL", k.first?"EMA Crossback (first)":"EMA pullback", `pulled back to the rising 10/20 EMA ($${fmt(k.ema10)} / $${fmt(k.ema20)}) on ${fmt(k.pullbackVol)}x avg volume${k.first?`, the first retest since the Wedge Pop ${k.wpDaysAgo} days ago`:". Not the first retest after a Wedge Pop, so lower odds"}`);
@@ -1734,7 +1735,7 @@ const erTag = s => s.erDays == null ? "" : `<span class="er ${s.erDays<=3?"e1":s
 const isShortCtx = () => state.trader === "short" || SHORT_CODES.includes(state.scan) || state.f.cat === "short";
 function scoreHTML(s, skip){
   if(skip === "KFOCUS" && s.badges.KFOCUS){ const f = s.badges.KFOCUS.focus;
-    return `<div class="bigsc" style="${cvars(scoreCol(f))}" title="Kell Focus score (rank #${s.badges.KFOCUS.rank})" data-info="KFOCUS" data-t="${esc(s.ticker)}"><b>${f}</b></div>`; }
+    return `<div class="bigsc" style="${cvars(scoreCol(f))}" title="Kell-Style Focus score (rank #${s.badges.KFOCUS.rank})" data-info="KFOCUS" data-t="${esc(s.ticker)}"><b>${f}</b></div>`; }
   return `<div class="bigsc" style="${cvars(scoreCol(s.score))}" title="Setup score" data-info="X:SCORE"><b>${s.score}</b></div>`;
 }
 function rowHTML(s, skip){
@@ -1958,7 +1959,7 @@ const TRADER_HELP = [
    avgs:"10 and 20-day EMA, 50 and 200-day SMA, and the 10 and 20-week EMA.",
    uni:"Buy setups, short setups and warnings: $20+, $50M+ a day, 1M+ shares a day, $1B+ market cap; buy setups also need RS 85+ (short setups have no RS rule). Bull Snort: $20+ and 500,000+ shares a day.",
    mkt:"His QQQ checks against its 10-day and 50-day averages. Short setups are tagged with whether QQQ is below its 20 EMA, his caution market.",
-   ours:"Distances such as how stretched a stock is or how close it is to the EMAs are measured in ADRs, and the Focus 12 ranking is Swing Scout's. He names the down cycle but gives no rules for it, so the downside EMA Crossback and Base n' Break are his long rules turned upside down, plus a one-signal-per-rally rule.",
+   ours:"Distances such as how stretched a stock is or how close it is to the EMAs are measured in ADRs, and the Kell-Style Focus 12 ranking is Swing Scout's, not his watchlist. He names the down cycle but gives no rules for it, so the downside EMA Crossback and Base n' Break are his long rules turned upside down, plus a one-signal-per-rally rule.",
    cant:"His intraday entries and his read of which groups are leading."},
   {id:"sb", codes:["SB4","SBA","SB9","SBW","SBS"],
    approach:"Hunts momentum bursts: a stock breaks out 4% or more from a quiet, orderly base and tends to run for 3 to 5 days. He trades many small positions and takes profits quickly. His short side is the mirror image: 4% breakdowns, big-volume gap downs and bearish anticipation.",
@@ -2125,10 +2126,14 @@ function renderQuiet(){
 }
 
 /* ---------- Scans ---------- */
+/* Names that changed after older scans were saved, and the line shown under a board's name */
+const SCAN_NAMES = {KFOCUS:"Kell-Style Focus 12"};
+const SCAN_NOTES = {KFOCUS:"Our ranking, not Oliver Kell's watchlist"};
 function scanMeta(code){
   if(code === "WL") return {code, name:"Top Watchlist"};
   if(code.startsWith("BRD:")){ const b = boardOf(code); return {code, name: b ? b.name : "Board"}; }
-  return state.data.scans.find(x => x.code === code) || {code, name:code};
+  const m = state.data.scans.find(x => x.code === code) || {code, name:code};
+  return SCAN_NAMES[code] ? {...m, name:SCAN_NAMES[code]} : m;
 }
 function scanRows(code){
   if(code.startsWith("BRD:")){ const b = boardOf(code); return b ? boardRows(b) : []; }
@@ -2324,7 +2329,7 @@ function renderScans(){
   document.body.classList.toggle("shortctx", state.view === "scans" && isShortCtx());
   renderSide();
   $("#scanTitle").textContent = state.scan ? scanMeta(state.scan).name : t.name;
-  $("#scanBlurb").textContent = t.blurb;
+  $("#scanBlurb").textContent = (SCAN_NOTES[state.scan] ? SCAN_NOTES[state.scan] + ". " : "") + t.blurb;
   state.f.badges = (state.f.badges || []).filter(keyOk);
   const nb = state.f.badges.length, bOpen = !$("#bpanel").hidden;
   $("#cats").innerHTML = CATS.map(c => `<span class="chip ${state.f.cat===c.id?"on":""}" data-cat="${c.id}">${esc(c.name)}</span>`).join("") +
@@ -2361,7 +2366,7 @@ function renderScans(){
       return `<section class="col" id="col-${esc(c.code)}" data-c="${esc(c.code)}" style="--cc:${SCAN_COLORS[c.code] || pal().line}">
         <div class="colhead" draggable="${cols.length > 1 && !touch}" title="${cols.length > 1 && !touch ? "Drag to move this column" : ""}"><span class="grip noexp" ${cols.length > 1 ? "" : "hidden"}>⋮⋮</span><span class="nm" title="${esc(c.name)}">${esc(c.name)}</span><span class="cnt">(${rows.length})</span>
           <div class="cp noexp"><button data-copy="tv" title="Save as a TradingView watchlist file (also copies it)">TV</button><button data-copy="x" title="Copy tickers for X">X</button><button data-snap title="Save image">IMG</button><button data-xm title="More export options for this board: top 5 or 10, new only, plain list, CSV">▾</button></div>
-          ${headChip(c.code, c.name)}
+          ${SCAN_NOTES[c.code] ? `<div class="cnote">${esc(SCAN_NOTES[c.code])}</div>` : ""}${headChip(c.code, c.name)}
         </div>
         <div class="colbody">${rows.length ? rows.map(s => rowHTML(s, c.code)).join("") : `<div class="empty">${c.rows.length ? "Everything here is hidden by your filters." : c.code.startsWith("BRD:") ? "No stocks have these badges on this date." : "Nothing passed this scan."}</div>`}
           ${(state.data.dropped || {})[c.code] ? `<div class="dropped">Dropped since ${esc(state.data.prevDate)}: <b>${state.data.dropped[c.code].map(esc).join(", ")}</b></div>` : ""}</div>
@@ -2593,7 +2598,7 @@ async function copyTickers(rows, kind, title){
 /* ---------- More export options + Select mode (2026-12-20) ----------
    Picks are kept in light browser storage (mt-picks) as {t ticker, exch, b board picked from}; not IndexedDB. */
 const XN = [[0,"All"],[5,"Top 5"],[10,"Top 10"],[20,"Top 20"]];
-/* the score shown on the card: Kell Focus 12 shows its Focus score, every other board the Setup score */
+/* the score shown on the card: Kell-Style Focus 12 shows its Focus score, every other board the Setup score */
 const cardScore = (s, code) => code === "KFOCUS" && s.badges.KFOCUS ? s.badges.KFOCUS.focus : s.score;
 const savePicks = () => store.set("picks", JSON.stringify(state.picks));
 const saveXo = () => { const {n, only, multi, off} = state.xo; store.set("export", JSON.stringify({from: state.xo.from === "board" ? "shown" : state.xo.from, n, only, multi, off})); };

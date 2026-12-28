@@ -23,7 +23,7 @@ Sector, earnings dates, growth numbers and short interest are added on top. Each
 
 The cutoffs follow each trader's own rules, written up as sourced specs in the Swing Scout Claude project (Qullamaggie, Kell, Stockbee, Weinstein, Minervini and O'Neil are aligned to theirs). Price floors: $10 minimum for every scan, a trader's own higher minimum where he has one (Minervini $12, O'Neil $15, Kell $20), and no floor above $20. Qullamaggie's scans have no market cap floor ($10M+ a day); Stockbee's have none either (100k+ shares, ETFs included); Minervini's use his own universe (100k+ shares a day, no dollar volume or cap floor); Weinstein's have no cap floor. O'Neil's are $15 Nasdaq / $20 NYSE. Everything else needs $10M+ a day and a $1B market cap.
 
-**Too quiet to trade:** any stock or ETF with a normal ADR (average daily high minus low, as a percent of the close) under 1% over the last 5 days is left out of every scan, the Top Watchlist and Kell Focus. 10-day and 20-day ADR are the backup. Most of these are agreed buyouts, pinned just under the offer price. A quiet stock is kept on a day it moves 3% or more, so a fresh gap out of a sleepy base still shows up. The **Removed: too quiet** line at the bottom of the Watchlist and Scans tabs lists what was cut.
+**Too quiet to trade:** any stock or ETF with a normal ADR (average daily high minus low, as a percent of the close) under 1% over the last 5 days is left out of every scan, the Top Watchlist and Kell-Style Focus. 10-day and 20-day ADR are the backup. Most of these are agreed buyouts, pinned just under the offer price. A quiet stock is kept on a day it moves 3% or more, so a fresh gap out of a sleepy base still shows up. The **Removed: too quiet** line at the bottom of the Watchlist and Scans tabs lists what was cut.
 
 There are two versions:
 
@@ -34,7 +34,7 @@ There are two versions:
 
 1. **Start with the Market tab.** Check whether the market has confirmed an uptrend (a Follow-Through Day) or is under distribution, and which sectors are in Stage 2. The banner at the top also warns you when breakouts are lower odds.
 2. **Check the Watchlist tab.** It's the top 25 long setups across all scans, ranked by score.
-3. **Dig into the Scans tab.** Use the sidebar to view scans by trader or by list: Relative Strength, Short ideas, Momentum. Each column is one scan. For Kell, the **Focus 12** column is the short list worth actually watching.
+3. **Dig into the Scans tab.** Use the sidebar to view scans by trader or by list: Relative Strength, Short ideas, Momentum. Each column is one scan. For Kell, the **Kell-Style Focus 12** column is the short list worth actually watching. It's our ranking, not Oliver Kell's watchlist.
 4. **Read the badges.** The key across the top lists every badge. Click any badge for what it means and exactly how it's calculated. Outlined badges are still setting up. Filled badges triggered today.
 5. **Watch what's new.** A NEW tag marks stocks that just joined a scan, and each column lists what dropped off since the last scan.
 6. **Use the Groups tab.** It shows which sectors and industries are leading, and which leaders are in your scans.

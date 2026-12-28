@@ -304,7 +304,7 @@ SCANS = [
     ("EP", "Episodic Pivot"), ("PSHORT", "Parabolic Short"),
     ("VCP", "VCP"), ("PP", "Power Play"),
     ("CWH", "Cup with Handle"), ("FB", "Flat Base"),
-    ("KFOCUS", "Kell Focus 12"), ("KELL", "Kell Buy Setups"), ("KRE", "Kell Reversal Extension"), ("KWARN", "Kell Warnings"), ("KSHORT", "Kell Short Setups"), ("SBS", "SB Breakdowns"),
+    ("KFOCUS", "Kell-Style Focus 12"), ("KELL", "Kell Buy Setups"), ("KRE", "Kell Reversal Extension"), ("KWARN", "Kell Warnings"), ("KSHORT", "Kell Short Setups"), ("SBS", "SB Breakdowns"),
     ("SNORT", "Bull Snort"),
     ("KQ", "Qullamaggie"), ("MM", "Minervini Trend Template"), ("ON", "O'Neil"),
     ("W2B", "Stage 2 Breakout"), ("W4B", "Stage 4 Breakdown"), ("PEG", "Power Earnings Gap"), ("SB4", "SB Momentum Burst"),
